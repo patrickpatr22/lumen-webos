@@ -2,6 +2,7 @@
  * Lumen – kleine Hülle um den webOS-Luna-Bus.
  *   Luna.call(uri, params)  → Promise mit der Antwort
  *   Luna.exec(befehl)       → Promise mit stdout (über den Homebrew Channel, als root)
+ *   Luna.subscribe(uri, params, fn) → fn bei jeder Meldung; liefert eine Abbestell-Funktion
  * Außerhalb von webOS (z. B. im Browser) gibt es keinen Bus → Demo-Modus.
  */
 (function (global) {
@@ -73,10 +74,32 @@
       });
   }
 
+  // Abo: der Dienst meldet sich bei jeder Änderung wieder (z. B. Ein/Aus des Fernsehers)
+  function subscribe(uri, params, onMessage) {
+    if (!available()) return function () {};
+    var bridge = new global.PalmServiceBridge(), active = true, p = {};
+    Object.keys(params || {}).forEach(function (k) { p[k] = params[k]; });
+    p.subscribe = true;
+    alive.push(bridge);
+    bridge.onservicecallback = function (msg) {
+      if (!active) return;
+      var res;
+      try { res = JSON.parse(msg); } catch (e) { return; }
+      try { onMessage(res); } catch (e) { /* ignorieren */ }
+    };
+    try { bridge.call(uri, JSON.stringify(p)); } catch (e) { active = false; }
+    return function () {
+      active = false;
+      try { if (bridge.cancel) bridge.cancel(); } catch (e) { /* ignorieren */ }
+      var i = alive.indexOf(bridge);
+      if (i >= 0) alive.splice(i, 1);
+    };
+  }
+
   // Shell-Quoting für einzelne Argumente
   function shq(s) {
     return "'" + String(s).replace(/'/g, "'\\''") + "'";
   }
 
-  global.Luna = { available: available, call: call, exec: exec, shq: shq };
+  global.Luna = { available: available, call: call, exec: exec, subscribe: subscribe, shq: shq };
 })(window);

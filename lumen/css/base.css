@@ -55,6 +55,8 @@ svg.plain { fill: none; stroke: currentColor; stroke-linecap: round; stroke-line
 body.paused *, body.saver #bg *, body.saver #art *, body.saver .tile-mag, body.saver .tile-face {
   animation-play-state: paused !important;
 }
+/* Gleich nach der Rückkehr: Dauer-Animationen (Atmen, Schweben, Licht) kurz anhalten */
+body.settling .art-float, body.settling .tile.lit, body.settling .amb { animation-play-state: paused !important; }
 
 /* =====================================================================
    Glas-Material: heller Verlauf, helle Kante oben links, weicher Schatten.
@@ -74,17 +76,23 @@ body.paused *, body.saver #bg *, body.saver #art *, body.saver .tile-mag, body.s
 
 /* ---------- Hintergrund ---------- */
 #bg { position: fixed; inset: 0; overflow: hidden; transition: opacity 360ms ease; }
+/* App-Farbe: Licht UND Abdunklung stecken in einer undurchsichtigen Mini-Leinwand (home.js),
+   damit der Grafikchip pro Bild nur eine bildschirmgroße Ebene zeichnet statt drei.
+   Die gerade nicht gezeigte Leinwand wird nach dem Überblenden ganz ausgeblendet. */
 .amb {
   position: absolute;
-  left: -6%;
-  top: -6%;
-  width: 112%;
-  height: 112%;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  transition: opacity 700ms ease;
-  will-change: opacity, transform;
+  visibility: hidden;
+  transition: opacity 700ms ease, visibility 0s linear 700ms;
 }
-.amb.on { opacity: 1; }
+.amb.on { opacity: 1; visibility: visible; transition: opacity 700ms ease; }
+/* Nur wenn das Licht wandern soll, braucht es Rand (und eine eigene Ebene) */
+body.a-ambient .amb { left: -6%; top: -6%; width: 112%; height: 112%; will-change: opacity, transform; }
+body[data-bg="accent"]:not(.a-ambient) .shade { display: none; }   /* steckt dann in der Leinwand */
 .shade {
   position: absolute;
   inset: 0;
@@ -182,8 +190,8 @@ body.paused *, body.saver #bg *, body.saver #art *, body.saver .tile-mag, body.s
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- Hintergrund: App-Farbe, Lumen-Designs, eigenes Bild (js/bg.js) ---------- */
-#bg-image { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 500ms ease; }
-body[data-bg="design"] #bg-image, body[data-bg="image"] #bg-image { opacity: 1; }
+#bg-image { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; visibility: hidden; transition: opacity 500ms ease, visibility 0s linear 500ms; }
+body[data-bg="design"] #bg-image, body[data-bg="image"] #bg-image { opacity: 1; visibility: visible; transition: opacity 500ms ease; }
 body[data-bg="design"] .amb, body[data-bg="image"] .amb { visibility: hidden; }
 /* eigene Bilder etwas abdunkeln, damit Titel und Kacheln lesbar bleiben */
 body[data-bg="image"] .shade {

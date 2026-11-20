@@ -63,15 +63,18 @@ load_conf() {
     EXTRA_HOSTS=""
     HOME_REDIRECT=1
     LAUNCHER_AS_INPUT=0
+    REFRESH_HOURS=72
     [ -f "$TVC_CONF" ] || return 0
     mkdir -p "$TVC_STATE" 2>/dev/null
-    # Windows-Zeilenenden entfernen, falls die Datei mit Notepad bearbeitet wurde
-    _lc_tmp="$TVC_STATE/.conf.$$"
-    if tr -d '\r' < "$TVC_CONF" > "$_lc_tmp"; then
-        # shellcheck disable=SC1090
-        . "$_lc_tmp"
+    # Windows-Zeilenenden entfernen, falls die Datei mit Notepad bearbeitet wurde. Die bereinigte
+    # Fassung bleibt liegen, bis sich tvclean.conf ändert – go-home läuft so ohne Umweg über tr.
+    _lc_clean="$TVC_STATE/.conf.clean"
+    if ! [ "$_lc_clean" -nt "$TVC_CONF" ]; then      # nur echt neuere Fassung zählt (gleiche Sekunde → neu)
+        _lc_tmp="$TVC_STATE/.conf.$$"
+        if tr -d '\r' < "$TVC_CONF" > "$_lc_tmp"; then mv -f "$_lc_tmp" "$_lc_clean"; else rm -f "$_lc_tmp"; fi
     fi
-    rm -f "$_lc_tmp"
+    # shellcheck disable=SC1090
+    [ -f "$_lc_clean" ] && . "$_lc_clean"
     # Leerzeilen/Zeilenumbrüche in Listen glätten (ohne Glob-Expansion)
     set -f
     # shellcheck disable=SC2086,SC2116

@@ -5,7 +5,7 @@ Eigener Startbildschirm für gerootete LG-Fernseher mit Homebrew Channel. Er arb
 - Apps als Kacheln in einem gläsernen Dock. Die Kachelfarbe wird automatisch aus dem App-Symbol gelesen.
 - Große Vorschaukarte rechts oben als leicht gekippte Glasplatte. Sie zeigt den letzten Bildschirm der App, ein eigenes Bild, das App-Symbol oder bei HDMI das Live-Bild – pro App einstellbar.
 - Unter dem App-Namen steht eine Eigenschaft („Video“, „Musik“, „Multimedia“ …).
-- Start-Animation mit dem Lumen-Logo nach dem Einschalten: kurz (ca. 1,4 s, Standard) oder lang (ca. 4,5 s). Die Startseite steht mit dem Stand vom letzten Mal sofort bereit, die App-Liste wird danach abgeglichen.
+- Start-Animation mit dem Lumen-Logo nach dem Einschalten: Blitz (ca. 0,8 s), kurz (ca. 1,4 s, Standard) oder lang (ca. 4,5 s). Die Startseite steht mit dem Stand vom letzten Mal sofort bereit, die App-Liste wird danach abgeglichen.
 - Home-Taste aus einer App: Lumen ist sofort wieder da, genau wie du es verlassen hast.
 - Eingänge (HDMI 1–4) mit eigenen Namen und Symbolen.
 - WLED-LEDs leuchten in Zonen passend zur Startseite. Bei YouTube leuchtet zum Beispiel rechts oben kräftig Rot und atmet und funkelt leicht, der Rest bleibt gedimmt.
@@ -124,7 +124,7 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
 | `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
 | `js/anim.js` | Start-Animation, Aufbau, Neustart-/Standby-Erkennung |
-| `js/timing.js` | Startzeiten messen (Anzeige in den Einstellungen, `start.log`) |
+| `js/timing.js` | Start- und Rückkehrzeiten messen, nächster webOS-Neustart (Anzeige in den Einstellungen, `start.log`) |
 | `js/wled.js` | Zonen, Effekte, Sichern und Wiederherstellen |
 | `js/settings.js` | Einstellungen, Auswahllisten, Regler, Kontextmenüs, Texteingabe |
 | `js/bar.js` | Schalter für die Lumen Leiste (Source über dem Bild) |
@@ -159,6 +159,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.8.0** – Flüssiger und schneller: Der Grafikchip zeichnet pro Bild nur noch etwa halb so viel (eine undurchsichtige Hintergrundebene mit eingezeichneter Abdunklung statt drei, Dock ohne clip-path-Maske, die Seite ist nicht mehr 2508 px breit, unsichtbare Ebenen werden nicht gezeichnet). Nach der Rückkehr aus einer App ruhen Dauer-Animationen und Gruß kurz, geänderter Eingangsstatus baut keine Kacheln mehr neu, die App-Liste kommt mit wenigen Feldern, Vorschaubilder werden nur selten neu eingelesen. Ein/Aus meldet webOS direkt (tvpower): Start-Animation sofort, beim Ausschalten schwarz abgedeckt. Neue Länge „Blitz“ (ca. 0,8 s). Gebündelt und verkleinert, Schrift vorgeladen. Anpassen → Animationen zeigt zusätzlich die letzte Rückkehr aus einer App (flüssig ab, Ruckler) und wann webOS das nächste Mal neu startet.
 - **1.7.0** – Schneller Start: kurze Start-Animation als Standard (lang weiter wählbar), kein Warten aufs Laden, Einschalten aus dem Standby nach höchstens 0,5 s erkannt, Hintergrundarbeit erst nach dem Start. Anpassen → Animationen zeigt die gemessene Startzeit, Protokoll in `/var/lib/webosbrew/lumen/start.log`.
 - **1.6.2** – Läuft jetzt auch auf webOS 22/23 vollständig: „Vorschau atmet“, Start- und Aufbau-Animationen sowie das Kippen zum Zeiger nutzen `transform` statt der Einzel-Eigenschaften `translate`/`rotate`/`scale` (die gibt es erst ab Chromium 104). Keine persönlichen Vorgaben mehr im Code.
 - **1.6.1** – Für neue Fernseher ohne fest eingetragenen Namen und ohne WLED-Adresse. Bestehende Einstellungen bleiben.

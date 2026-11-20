@@ -28,8 +28,10 @@ TVC_SELF=$(cd "$(dirname "$0")" && pwd)
 . "$TVC_SELF/lib/launcher.sh"
 # shellcheck source=lib/homewatch.sh
 . "$TVC_SELF/lib/homewatch.sh"
+# shellcheck source=lib/refresh.sh
+. "$TVC_SELF/lib/refresh.sh"
 
-TVC_BOOT_SCRIPTS="10-tvclean-hosts 20-tvclean-apps 30-tvclean-launcher 40-tvclean-homewatch"
+TVC_BOOT_SCRIPTS="10-tvclean-hosts 20-tvclean-apps 30-tvclean-launcher 40-tvclean-homewatch 50-tvclean-refresh"
 HBC_DIR="$R/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel"
 
 usage() {
@@ -105,6 +107,11 @@ cmd_check() {
 apply_all() { # apply_all → wendet alles an, solange das System läuft
     if apply_hosts; then ok "Hosts-Sperre aktiv: $(hosts_active_count) Domains"
     else bad "Hosts-Sperre fehlgeschlagen (siehe: tvclean.sh log)"; fi
+
+    if [ "${REFRESH_HOURS:-0}" -gt 0 ] 2>/dev/null; then
+        if refresh_apply "$REFRESH_HOURS" 2 2; then ok "webOS-Neustart erst nach $REFRESH_HOURS h Betrieb (weniger Kaltstarts)"
+        else note "webOS-Neustart: $(refresh_describe)"; fi
+    fi
 
     apply_hide luna
     _aa_n=0
@@ -259,6 +266,7 @@ cmd_status() {
     else
         bad "Hosts-Sperre nicht aktiv"
     fi
+    note "webOS-Neustart: $(refresh_describe)"
 
     for _st_id in $HIDE_APPS; do
         _st_file=$(awk -v id="$_st_id" '$1==id {print $2; exit}' "$TVC_HIDDEN_LIST" 2>/dev/null)

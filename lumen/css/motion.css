@@ -153,10 +153,10 @@ body.a-pointer[data-theme="glas"] #plight {
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0));
   opacity: 0;
-  transition: opacity 500ms ease;
-  will-change: transform, opacity;
+  visibility: hidden;               /* ohne Zeiger keine Ebene, die der Grafikchip mitzeichnet */
+  transition: opacity 500ms ease, visibility 0s linear 500ms;
 }
-body.a-pointer[data-theme="glas"] #plight.on { opacity: 1; }
+body.a-pointer[data-theme="glas"] #plight.on { opacity: 1; visibility: visible; transition: opacity 500ms ease; will-change: transform, opacity; }
 
 /* ---------- Aufbau ---------- */
 /* Strukturiert & gestaffelt: Stück für Stück – Kopfzeile, Titel, Karte, Dock, Kacheln, Eingänge */

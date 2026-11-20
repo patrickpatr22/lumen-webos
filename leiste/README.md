@@ -47,6 +47,7 @@ Schrift: Inter (SIL Open Font License, siehe `fonts/Inter-LICENSE.txt`).
 
 ## Versionen
 
+- **1.2.4** – Gebündelt: eine CSS- und eine JS-Datei (verkleinert), die Schrift wird vorgeladen – die Leiste ist schneller da.
 - **1.2.3** – Der Helligkeitsregler heißt auf LCD-Fernsehern „Helligkeit“ (Hintergrundbeleuchtung), auf OLED-Fernsehern weiter „OLED-Helligkeit“.
 - **1.2.2** – Geschlossene Apps bleiben weg, auch wenn webOS sie Sekunden später wieder vorlädt. Die Leiste trägt die App hinter sich selbst in den Verlauf ein.
 - **1.2.1** – Offen ist nur, was seit dem Einschalten wirklich vorne lief (Verlauf vom tvclean-Home-Wächter in `/tmp/tvclean-foreground.log`). Von webOS vorgeladene Apps wie YouTube, Netflix oder LG Channels erscheinen nicht mehr. Geschlossene Apps bleiben weg, bis du sie wieder öffnest.

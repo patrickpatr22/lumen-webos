@@ -148,11 +148,13 @@
 }
 .track.instant { transition: none; }
 
-.dock { position: relative; margin: 0 calc(var(--pad-x) - var(--dock-pad)); }
+.dock { position: relative; display: flow-root; margin: 0 calc(var(--pad-x) - var(--dock-pad)); }
 .dock-bg { position: absolute; inset: 0; border-radius: 50px; }
-/* nur seitlich abschneiden (Nachbarkacheln unsichtbar); nach oben/unten darf die gewählte
-   Kachel samt Ring und Schein frei herausragen */
-.dock .viewport { overflow: visible; clip-path: inset(-90px 0 -90px 0); padding: 34px var(--dock-pad) 46px; }
+/* Nur seitlich abschneiden (Nachbarkacheln unsichtbar); nach oben/unten darf die gewählte
+   Kachel samt Ring und Schein herausragen. Seit 1.8 mit overflow statt clip-path: die Fläche
+   reicht 90 px über und unter das Dock (Polster + negativer Rand). clip-path brauchte auf dem
+   Grafikchip eine Maske, und die Kacheln außerhalb machten die ganze Seite breiter (2508 px). */
+.dock .viewport { overflow: hidden; margin: -90px 0; padding: 124px var(--dock-pad) 136px; }
 
 /* ---------- App-Kachel ---------- */
 .tile { position: relative; flex: 0 0 var(--tile-w); perspective: 900px; }
@@ -324,7 +326,8 @@
 .chip.is-focused .chip-dot.on { background: #16a34a; box-shadow: none; }
 
 /* ---------- Hilfslinien (strukturierter Aufbau) ---------- */
-#guides { position: fixed; inset: 0; pointer-events: none; }
+#guides { position: fixed; inset: 0; pointer-events: none; display: none; }
+body.build-structured #guides { display: block; }
 #guides .g {
   position: absolute;
   left: var(--pad-x);

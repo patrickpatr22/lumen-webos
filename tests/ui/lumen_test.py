@@ -19,7 +19,8 @@ window.PalmServiceBridge.prototype.call = function(uri, payload) {
   if (uri.indexOf('listApps') >= 0) res = { returnValue: true, apps: window.__apps };
   else if (uri.indexOf('getAllInputStatus') >= 0) res = { returnValue: true, devices: [
     { appId: 'com.webos.app.hdmi1', hdmiPlugIn: true }, { appId: 'com.webos.app.hdmi2', hdmiPlugIn: true },
-    { appId: 'com.webos.app.hdmi3', hdmiPlugIn: false }, { appId: 'com.webos.app.hdmi4', hdmiPlugIn: false } ] };
+    { appId: 'com.webos.app.hdmi3', hdmiPlugIn: window.__plug3 === true }, { appId: 'com.webos.app.hdmi4', hdmiPlugIn: false } ] };
+  else if (uri.indexOf('tvpower/power/getPowerState') >= 0) { window.__power = self; res = { returnValue: true, state: 'Active', subscribed: true }; }
   else if (uri.indexOf('connectionmanager/getStatus') >= 0) res = { returnValue: true, wired: { state: 'connected', ipAddress: '192.168.178.45' } };
   else if (uri.indexOf('hbchannel.service/exec') >= 0) {
     var cmd = JSON.parse(payload).command; window.__execs.push(cmd);
@@ -27,6 +28,7 @@ window.PalmServiceBridge.prototype.call = function(uri, payload) {
     if (cmd.indexOf('boot_id') >= 0) out = window.__bootId + (cmd.indexOf('uptime') >= 0 ? '\n42.50 80.00' : '');
     else if (cmd.indexOf('stat -c %Y') >= 0) out = window.__listing;
     else if (cmd.indexOf('server.js') >= 0) out = 'started';
+    else if (cmd.indexOf('cat /proc/uptime; echo @@') >= 0) out = '93600.50 120000.00\n@@\n{"returnValue":true,"timeMin":4320}';
     else if (cmd.indexOf('getAppInfo') >= 0) out = window.__barInstalled ? '{"appInfo":{"folderPath":"/x"},"returnValue":true}' : '{"returnValue":false}';
     res = { returnValue: true, stdoutString: out };
   }
@@ -211,6 +213,89 @@ async def main():
         s1 = await st(pg)
         check("Taste überspringt die Start-Animation", (not s1['boot']) and s1['mode'] == 'home' and s1['col'] == 0, s1)
         check("keine Seitenfehler (1b)", not errs, errs)
+        await ctx.close()
+
+        # ---------- 1p. Leistung: Ebenen, Rückkehr ohne Neuaufbau, Ein/Aus von webOS ----------
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}})
+        await pg.wait_for_timeout(1800)
+        geo = await pg.evaluate("""(() => { const vp = getComputedStyle(document.querySelector('.dock .viewport'));
+          const on = document.querySelector('.amb.on'), x = on.getContext('2d'), top = x.getImageData(96, 2, 1, 1).data, bot = x.getImageData(96, 105, 1, 1).data;
+          return {sw: document.documentElement.scrollWidth, vis: [...document.querySelectorAll('.amb')].map(c => getComputedStyle(c).visibility),
+            shade: getComputedStyle(document.querySelector('.shade')).display, ov: vp.overflow, clip: vp.clipPath,
+            alpha: top[3], darker: (bot[0] + bot[1] + bot[2]) < (top[0] + top[1] + top[2]),
+            plight: getComputedStyle(document.getElementById('plight')).visibility, guides: getComputedStyle(document.getElementById('guides')).display}; })()""")
+        check("Seite genau 1920 px breit (Kacheln außerhalb sauber abgeschnitten, ohne clip-path)", geo['sw'] == 1920 and geo['ov'] == 'hidden' and geo['clip'] == 'none', geo)
+        check("eine undurchsichtige Hintergrund-Leinwand mit eingezeichneter Abdunklung", geo['vis'].count('visible') == 1 and geo['shade'] == 'none' and geo['alpha'] == 255 and geo['darker'], geo)
+        check("ungenutzte Ebenen (Zeigerlicht, Hilfslinien) gar nicht gezeichnet", geo['plight'] == 'hidden' and geo['guides'] == 'none', geo)
+        calls = await pg.evaluate("window.__calls.filter(c => c.indexOf('listApps') >= 0)")
+        check("App-Liste nur mit den nötigen Feldern angefordert", calls and '"properties":["id","title"' in calls[0], calls[:1])
+        pw = await pg.evaluate("window.__calls.filter(c => c.indexOf('getPowerState') >= 0)")
+        check("Ein/Aus von webOS abonniert", pw and '"subscribe":true' in pw[0], pw)
+        # Nur der Verbunden-Status ändert sich: keine neuen Kacheln
+        await pg.evaluate("window.__t0 = document.querySelector('#row-apps .tile'); window.__plug3 = true; Lumen.data.refresh(false)")
+        await pg.wait_for_timeout(400)
+        r = await pg.evaluate("({same: window.__t0 === document.querySelector('#row-apps .tile'), dot: [...document.querySelectorAll('#row-inputs .chip')].map(c => !!c.querySelector('.chip-dot.on'))})")
+        check("Eingangsstatus geändert: nur die Punkte, Kacheln bleiben (kein Neuaufbau)", r['same'] and r['dot'][:4] == [True, True, True, False], r)
+        # Rückkehr aus einer App: erst einmal Ruhe
+        await pg.evaluate("window.__gn = 0; (function(){ var o = Lumen.greet.next; Lumen.greet.next = function(){ window.__gn++; return o.apply(this, arguments); }; })()")
+        await pg.evaluate("window.__setHidden(true)"); await pg.wait_for_timeout(300)
+        n0 = await pg.evaluate("window.__execs.filter(c => c.indexOf('stat -c %Y') >= 0).length")
+        a0 = await pg.evaluate("window.__calls.filter(c => c.indexOf('getAllInputStatus') >= 0).length")
+        await pg.evaluate("window.__hidden = false; document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("({gn: window.__gn, settling: document.body.classList.contains('settling'), breathe: getComputedStyle(document.querySelector('.art-float')).animationPlayState})")
+        check("Rückkehr: Dauer-Animationen ruhen kurz, Gruß wartet", r['settling'] and r['gn'] == 0 and r['breathe'] == 'paused', r)
+        await pg.wait_for_timeout(1100)
+        r = await pg.evaluate("({gn: window.__gn, settling: document.body.classList.contains('settling')})")
+        check("… danach neuer Gruß, Animationen laufen wieder", r['gn'] == 1 and not r['settling'], r)
+        await pg.wait_for_timeout(1400)
+        n1 = await pg.evaluate("window.__execs.filter(c => c.indexOf('stat -c %Y') >= 0).length")
+        a1 = await pg.evaluate("window.__calls.filter(c => c.indexOf('getAllInputStatus') >= 0).length")
+        rt = await pg.evaluate("Lumen.timing.returns()[0] || null")
+        check("nach 2,5 s: Eingänge abgeglichen, Vorschaubilder nicht neu eingelesen", a1 > a0 and n1 == n0, (a0, a1, n0, n1))
+        check("Rückkehr gemessen (erstes Bild, flüssig ab, Ruckler)", rt and rt['kind'] == 'return' and rt['first'] is not None and 'Rückkehr' in await pg.evaluate("Lumen.timing.describeReturn()"), rt)
+        check("keine Seitenfehler (1p)", not errs, errs)
+        await ctx.close()
+
+        # Ein/Aus direkt von webOS
+        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-P"', local={'lumen.bootid': 'boot-P'})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("window.__power.onservicecallback(JSON.stringify({returnValue: true, state: 'Active Standby'}))"); await pg.wait_for_timeout(100)
+        bt = await pg.evaluate("({hidden: document.getElementById('boot').hidden, cls: document.getElementById('boot').className})")
+        check("Ausschalten: sofort schwarz abgedeckt (kein altes Menü beim Einschalten)", not bt['hidden'] and 'pending' in bt['cls'], bt)
+        await pg.evaluate("window.__power.onservicecallback(JSON.stringify({returnValue: true, state: 'Active'}))"); await pg.wait_for_timeout(150)
+        s1 = await st(pg)
+        check("Einschalten gemeldet: Start-Animation sofort (ohne Uhr-Sprung)", s1['boot'] and s1['bootPlay'], s1)
+        await pg.wait_for_timeout(1700)
+        tm = await pg.evaluate("Lumen.timing.list()[0] || null")
+        s2 = await st(pg)
+        check("danach bedienbar, gemessen (bemerkt nach 0 ms)", (not s2['boot']) and s2['mode'] == 'home' and tm and tm['kind'] == 'wake' and tm['detect'] == 0, (s2, tm))
+        await pg.evaluate("window.__power.onservicecallback(JSON.stringify({returnValue: true, state: 'Screen Off'}))"); await pg.wait_for_timeout(100)
+        await pg.evaluate("window.__power.onservicecallback(JSON.stringify({returnValue: true, state: 'Active'}))"); await pg.wait_for_timeout(200)
+        s3 = await st(pg)
+        check("nur Bild aus/an (Screen Off): keine Start-Animation", not s3['boot'] and s3['mode'] == 'home', s3)
+        await pg.evaluate("window.__power.onservicecallback(JSON.stringify({returnValue: true, state: 'Active Standby'}))"); await pg.wait_for_timeout(100)
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(150)
+        s4 = await st(pg)
+        check("abgedeckt, aber doch eine Taste gedrückt: sofort wieder frei", not s4['boot'] and s4['col'] == 1, s4)
+        check("keine Seitenfehler (Ein/Aus)", not errs, errs)
+        await ctx.close()
+
+        # Blitz
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"bootStyle": "blitz"}}, boot_id='"boot-Z"')
+        await pg.wait_for_timeout(250)
+        s1 = await st(pg)
+        bl = await pg.evaluate("document.getElementById('boot').classList.contains('blitz')")
+        check("Blitz: Start-Animation läuft", s1['boot'] and s1['bootPlay'] and bl, s1)
+        await pg.wait_for_timeout(950)
+        s2 = await st(pg)
+        tm = await pg.evaluate("Lumen.timing.list()[0] || null")
+        check("Blitz: nach ≈ 0,8 s bedienbar", (not s2['boot']) and s2['mode'] == 'home' and tm and tm['anim'] < 1000, (s2, tm))
+        # Einstellungen zeigen Laufzeit und nächsten webOS-Neustart
+        await pg.evaluate("Lumen.ui.openSettings('anim')"); await pg.wait_for_timeout(500)
+        txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note')].map(n => n.textContent).join(' | ')")
+        check("Einstellungen: Startzeit, Laufzeit und nächster webOS-Neustart", 'bedienbar nach' in txt and 'webOS läuft seit 26 h' in txt and 'Nach weiteren 46 h' in txt, txt[-400:])
+        check("Länge: Blitz / Kurz / Lang wählbar", 'Blitz' in txt, txt[:300])
+        check("keine Seitenfehler (Blitz)", not errs, errs)
         await ctx.close()
 
         # ---------- 2. Home / Source / Standby: nichts wird ausgeblendet oder neu aufgebaut ----------

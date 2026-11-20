@@ -81,13 +81,27 @@
       });
   }
 
+  // Nur diese Felder anfordern: die volle Antwort von listApps ist auf dem Fernseher mehrere
+  // hundert KB groß, und das Auspacken blockiert die Oberfläche
+  var APP_PROPS = ['id', 'title', 'visible', 'folderPath', 'icon', 'mediumIcon', 'largeIcon', 'extraLargeIcon', 'iconColor'];
+
   // Liefert {apps, sig}. apps ist null, wenn sich nichts geändert hat.
   function loadApps() {
     if (!Luna.available()) return Promise.resolve({ apps: S.allApps.length ? null : demoApps(), sig: 'demo' });
-    return Luna.call('luna://com.webos.applicationManager/listApps', {}, 3000)
+    var props = S.noAppProps ? null : APP_PROPS;
+    return Luna.call('luna://com.webos.applicationManager/listApps', props ? { properties: props } : {}, 3000)
       .then(function (res) {
         if (!res.apps || res.apps.length < 3) throw new Error('App-Liste unvollständig');
+        if (props && !res.apps.some(function (a) { return a && a.title; })) throw new Error('Felder fehlen');
         return res;
+      })
+      .catch(function (err) {
+        if (!props) throw err;
+        S.noAppProps = true;                 // dieses webOS kennt „properties“ nicht: ohne nochmal
+        return Luna.call('luna://com.webos.applicationManager/listApps', {}, 3000).then(function (res) {
+          if (!res.apps || res.apps.length < 3) throw new Error('App-Liste unvollständig');
+          return res;
+        });
       })
       .catch(function () {
         return Luna.exec("luna-send -n 1 -f luna://com.webos.applicationManager/listApps '{}'")
@@ -270,6 +284,7 @@
   // Aktualisieren: App-Liste höchstens einmal pro Minute (oder mit force),
   // Eingangsstatus bei jedem Aufruf.
   // ------------------------------------------------------------------
+  function ids(list) { return (list || []).map(function (x) { return x.kind + ':' + x.id; }).join(','); }
   var refreshing = null;
   function refresh(announce, force) {
     if (refreshing) return refreshing;
@@ -288,11 +303,17 @@
         }
         S.loaded = true;
         if (changed || firstLoad) {
+          var before = ids(S.rows[1].items);
           rebuild();
-          L.home.renderRows();
-          if (firstLoad && !S.userMoved) S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };
-          else if (keep) L.home.focusById(keepRow, keep.id);
-          L.home.applyFocus(true);
+          if (!appsChanged && !firstLoad && before === ids(S.rows[1].items) && L.home.updateInputs()) {
+            // Nur der Verbunden-Status hat sich geändert (z. B. Konsole ausgeschaltet): die Punkte
+            // an den Eingängen anpassen statt alle Kacheln neu zu bauen (das ruckelte sichtbar)
+          } else {
+            L.home.renderRows();
+            if (firstLoad && !S.userMoved) S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };
+            else if (keep) L.home.focusById(keepRow, keep.id);
+            L.home.applyFocus(true);
+          }
           saveCache();
           if (L.ui && L.ui.refreshOpen) L.ui.refreshOpen();
         }

@@ -6,7 +6,7 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.7.0';
+  L.VERSION = '1.8.0';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
   L.PREF_VERSION = 16;

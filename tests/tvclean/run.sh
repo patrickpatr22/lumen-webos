@@ -9,6 +9,7 @@ BIN=$T/bin
 sh "$(dirname "$T")/mkenv.sh" >/dev/null
 export TVC_ROOT=$FR TVC_PROC_MOUNTS=$T/mounts TVC_MOUNT=$BIN/mount TVC_UMOUNT=$BIN/umount
 export PATH="$BIN:$PATH"
+export TVC_REFRESH_STATE=$T/refresh.state; rm -f $T/refresh.state $T/fg-none.log $T/fg.log
 [ "${2:-}" = nonode ] && export TVC_NODE=none
 TV="$SH $FR/var/lib/webosbrew/tvclean/tvclean.sh"
 CONF=$FR/var/lib/webosbrew/tvclean/tvclean.conf
@@ -38,6 +39,9 @@ $BIN/mount --bind $T/hbc_hosts $FR/etc/hosts
 echo "--- install"
 $TV install
 t "Links angelegt" "[ -L $FR/var/lib/webosbrew/init.d/10-tvclean-hosts ] && [ -L $FR/var/lib/webosbrew/init.d/30-tvclean-launcher ]"
+t "Neustart-Hook verlinkt" "[ -L $FR/var/lib/webosbrew/init.d/50-tvclean-refresh ]"
+t "webOS-Neustart erst nach 72 h (4320 min)" "[ \$(cat $T/qbd.min) = 4320 ] && grep -q 'qbd/setResetTime {\"timeMin\":4320}' $T/luna.calls"
+t "status zeigt Neustart-Grenze" "$TV status | grep -q 'webOS-Neustart: 72 h Betrieb (qbd: 4320 min)'"
 t "block_updates gesetzt" "[ -f $FR/var/luna/preferences/webosbrew_block_updates ]"
 t "hosts enthält Marker" "grep -q '>>> tvclean >>>' $FR/etc/hosts"
 t "hosts behält HBC-Eintrag" "grep -q '127.0.0.1 snu.lge.com' $FR/etc/hosts"
@@ -118,6 +122,7 @@ t "go-settings: params sind gültiges JSON" "grep 'applicationManager/launch' $T
 rm -rf $BARDIR
 echo "--- Home-Taste mit Vorschaubild"
 export TVC_TMP=$T
+export TVC_FG_LOG=$T/fg-none.log
 echo netflix > $T/fg.current; : > $T/luna.calls; : > $T/capture.calls; rm -rf $FR/var/lib/webosbrew/lumen
 $SH $FR/home/root/go-home
 t "go-home ohne Schalter: kein Bild, focus=apps" "grep -q '\"params\":{\"focus\":\"apps\"}' $T/luna.calls && [ ! -s $T/capture.calls ] && [ \$(cat $T/fg.current) = com.free.launcher ]"
@@ -131,7 +136,7 @@ echo youtube.leanback.v4 > $T/fg.current; : > $T/luna.calls; : > $T/capture.call
 $SH $FR/home/root/go-home
 t "go-home: fast leeres Bild (Kopierschutz) wird verworfen" "[ ! -e $FR/var/lib/webosbrew/lumen/shots/youtube.leanback.v4.jpg ] && grep -q '\"params\":{\"focus\":\"apps\"}' $T/luna.calls"
 echo netflix > $T/fg.current; : > $T/luna.calls; : > $T/capture.calls; touch $T/capture.fail1
-SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
+SHOT_MAX_AGE=0 SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
 t "go-home: Ersatzdienst tv.capture" "[ \$(wc -l < $T/capture.calls) = 2 ] && grep -q 'tv.capture' $T/capture.calls && grep -q '\"shot\":\"netflix\"' $T/luna.calls"
 rm -f $T/capture.fail1
 touch $FR/var/lib/webosbrew/lumen/shots/netflix.pin
@@ -144,7 +149,38 @@ t "go-home aus Lumen heraus: kein Bild" "[ ! -s $T/capture.calls ] && grep -q 'f
 echo 'evil;id' > $T/fg.current; : > $T/luna.calls; : > $T/capture.calls
 SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
 t "go-home: ungültige App-ID wird ignoriert" "[ ! -s $T/capture.calls ] && ! ls $FR/var/lib/webosbrew/lumen/shots | grep -q evil"
+echo "--- go-home schneller"
+rm -f $FR/var/lib/webosbrew/lumen/shots/netflix.pin
+echo netflix > $T/fg.current; : > $T/luna.calls; : > $T/capture.calls
+SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
+t "go-home: Bild jünger als 60 s → keine Aufnahme, sofort Lumen" "[ ! -s $T/capture.calls ] && grep -q '\"params\":{\"focus\":\"apps\"}' $T/luna.calls"
+touch -d '10 minutes ago' $FR/var/lib/webosbrew/lumen/shots/netflix.jpg
+echo netflix > $T/fg.current; : > $T/luna.calls; : > $T/capture.calls
+SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
+t "go-home: zuletzt erfolgreicher Dienst zuerst (ein Aufruf)" "[ \$(wc -l < $T/capture.calls) = 1 ] && grep -q tv.capture $T/capture.calls && grep -q '\"shot\":\"netflix\"' $T/luna.calls"
+t "go-home: Lumen-Start vor dem dauerhaften Speichern, Bild trotzdem da" "[ -s $FR/var/lib/webosbrew/lumen/shots/netflix.jpg ] && [ ! -e $T/lumen-shot.jpg ]"
+export TVC_FG_LOG=$T/fg.log
+echo "$(( $(date +%s) - 5 )) spotify-beehive" > $T/fg.log
+echo netflix > $T/fg.current; : > $T/luna.calls; : > $T/capture.calls
+SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
+t "go-home: Vordergrund aus dem Wächter-Verlauf (kein luna-Aufruf dafür)" "! grep -q getForegroundAppInfo $T/luna.calls && grep -q '\"shot\":\"spotify-beehive\"' $T/luna.calls"
+echo "$(date +%s) youtube.leanback.v4" > $T/fg.log
+: > $T/luna.calls; : > $T/capture.calls
+SHOT_MIN_BYTES=4 $SH $FR/home/root/go-home
+t "go-home: gerade gewechselt → doch beim App-Manager nachfragen" "grep -q getForegroundAppInfo $T/luna.calls"
+unset TVC_FG_LOG                      # der Wächter (apply) soll wieder ins normale Protokoll schreiben
 rm -rf $FR/var/lib/webosbrew/lumen
+echo "--- webOS-Neustart: nicht verfügbar / aus"
+touch $T/qbd.unsupported; rm -f $T/qbd.min; : > $T/luna.calls
+$TV apply >/dev/null
+t "nicht verfügbar: genau ein Versuch, protokolliert" "[ \$(grep -c setResetTime $T/luna.calls) = 1 ] && grep -q 'setResetTime nicht verfügbar' $FR/var/lib/webosbrew/tvclean/state/tvclean.log"
+t "status: nicht einstellbar" "$TV status | grep -q 'nicht einstellbar'"
+rm -f $T/qbd.unsupported
+echo 'REFRESH_HOURS=0' >> "$CONF"; : > $T/luna.calls
+$TV apply >/dev/null
+t "REFRESH_HOURS=0: webOS-Vorgabe, kein Aufruf" "! grep -q setResetTime $T/luna.calls && $TV status | grep -q 'webOS-Vorgabe'"
+sed -i '/^REFRESH_HOURS=0/d' "$CONF"
+$TV apply >/dev/null
 echo "--- watch-Befehl (gekürzt)"
 WATCH_OUT=$(timeout 3 $TV watch 2>&1)
 echo "$WATCH_OUT" | head -4
@@ -186,12 +222,14 @@ sleep 0.5
 rm -f $T/eim.ready $T/eim.registered $T/launched
 $BIN/mount --bind $T/hbc_hosts $FR/etc/hosts            # HBC zuerst
 ( sleep 3; touch $T/eim.ready ) &                          # eim kommt erst später hoch
-TVC_REG_TRIES=10 TVC_REG_WAIT=1 busybox run-parts $FR/var/lib/webosbrew/init.d
+rm -f $T/qbd.min; touch $T/qbd.notyet                        # qbd beim ersten Versuch noch nicht da
+TVC_REG_TRIES=10 TVC_REG_WAIT=1 TVC_RF_WAIT=1 busybox run-parts $FR/var/lib/webosbrew/init.d
 echo "run-parts exit: $?"
 t "Boot: hosts aktiv" "grep -q '^0.0.0.0 info.lgsmartad.com' $FR/etc/hosts"
 t "Boot: discovery ausgeblendet" "grep -q '\"visible\": false' $FR/usr/palm/applications/com.webos.app.discovery/appinfo.json"
 t "Boot: Launcher-Datei unverändert" "! grep -q supportGIP $FR/media/developer/apps/usr/palm/applications/com.free.launcher/appinfo.json"
 sleep 6
+t "Boot: Neustart-Grenze nach Wiederholung gesetzt" "[ \$(cat $T/qbd.min 2>/dev/null) = 4320 ]"
 t "Boot: kein Eingang registriert (Standard)" "! grep -q com.free.launcher $T/eim.registered 2>/dev/null"
 t "Boot: Wächter läuft" "kill -0 \$(cat $FR/var/lib/webosbrew/tvclean/state/homewatch.pid)"
 echo com.webos.app.home > $T/fg.current

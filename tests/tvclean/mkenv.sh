@@ -132,6 +132,11 @@ case \$uri in
       echo "\$appid" >> "$T/eim.registered"; echo '{"returnValue":true}'
     else echo '{"returnValue":false,"errorText":"supportGIP missing"}'; fi ;;
   *.eim/deleteDevice) sed -i "/^\$appid\$/d" "$T/eim.registered" 2>/dev/null; echo '{"returnValue":true}' ;;
+  *.qbd/getResetTime) printf '{"returnValue":true,"timeMin":%s}\n' "\$(cat "$T/qbd.min" 2>/dev/null || echo 1440)" ;;
+  *.qbd/setResetTime)
+    [ -f "$T/qbd.unsupported" ] && { echo '{"returnValue":false,"errorText":"Unknown method \"setResetTime\" for category \"/\""}'; exit 0; }
+    [ -f "$T/qbd.notyet" ] && { rm -f "$T/qbd.notyet"; echo '{"returnValue":false,"errorText":"Service does not exist: com.webos.service.qbd."}'; exit 0; }
+    m=\$(echo "\$payload" | sed -n 's/.*"timeMin":\([0-9]*\).*/\1/p'); echo "\$m" > "$T/qbd.min"; echo '{"returnValue":true}' ;;
   *) echo '{"returnValue":false,"errorText":"mock: unknown"}' ;;
 esac
 EOF
@@ -140,5 +145,5 @@ cp "$BIN/luna-send" "$BIN/luna-send-pub"
 for f in "$BIN"/*; do sed -i "s#@T@#$T#g" "$f"; done
 chmod +x "$BIN"/*
 touch "$T/eim.ready"
-rm -f "$T/eim.registered" "$T/luna.calls" "$T/launched" "$T/launch.fail" "$T/home.sticky"; echo netflix > "$T/fg.current"
+rm -f "$T/qbd.min" "$T/qbd.unsupported" "$T/qbd.notyet" "$T/eim.registered" "$T/luna.calls" "$T/launched" "$T/launch.fail" "$T/home.sticky"; echo netflix > "$T/fg.current"
 echo "env ready"

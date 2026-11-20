@@ -1,19 +1,28 @@
 #!/bin/sh
 # Baut alle Pakete nach dist/:
-#   lumen.ipk, lumen-leiste.ipk   (ares-package aus @webos-tools/cli)
+#   lumen.ipk, lumen-leiste.ipk   (ares-package aus @webos-tools/cli; vorher gebündelt mit
+#                                  scripts/bundle.js – mit terser verkleinert, falls installiert)
 #   tvclean-update<N>.zip         (tvclean ohne deine tvclean.conf, mit Vorlage)
 #   Lumen-Installer.exe           (Mono, siehe installer/build.sh)
 #   Lumen-Komplett.zip            (alles zusammen + LIESMICH.txt für einen neuen Fernseher)
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
-TVCLEAN_N="${TVCLEAN_N:-8}"
+TVCLEAN_N="${TVCLEAN_N:-9}"
 rm -rf "$DIST"; mkdir -p "$DIST"
 TMP=$(mktemp -d)
 
 command -v ares-package >/dev/null || { echo "ares-package fehlt: npm install -g @webos-tools/cli"; exit 1; }
-ares-package "$ROOT/lumen" -o "$TMP" >/dev/null
-ares-package "$ROOT/leiste" -o "$TMP" >/dev/null
+# Bündeln: eine CSS- und eine JS-Datei pro App (schneller Start auf dem Fernseher).
+# terser (npm install -g terser) verkleinert zusätzlich; ohne ihn wird nur zusammengefügt.
+if [ -z "${TERSER_PATH:-}" ] && command -v npm >/dev/null; then
+    G=$(npm root -g 2>/dev/null); [ -d "$G/terser" ] && export TERSER_PATH="$G/terser"
+fi
+node "$ROOT/scripts/bundle.js" "$ROOT/lumen" "$TMP/app/lumen"
+node "$ROOT/scripts/bundle.js" "$ROOT/leiste" "$TMP/app/leiste"
+rm -f "$TMP/app/lumen/README.md" "$TMP/app/leiste/README.md"
+ares-package "$TMP/app/lumen" -o "$TMP" >/dev/null
+ares-package "$TMP/app/leiste" -o "$TMP" >/dev/null
 cp "$TMP"/de.lumenhome.launcher_*_all.ipk "$DIST/lumen.ipk"
 cp "$TMP"/de.lumenhome.leiste_*_all.ipk "$DIST/lumen-leiste.ipk"
 

@@ -339,3 +339,23 @@
 #boot.short.exit .boot-vignette { animation: bootSkip 380ms ease 80ms forwards; }
 #boot.short.exit .boot-bg { animation: bootSkip 300ms ease 160ms forwards; }
 #boot.short.exit .boot-flash { animation: exitFlash 500ms ease forwards; }
+
+/* ---------- Blitz (≈ 0,4 s + 0,42 s): wie Kurz, nur schneller ---------- */
+#boot.blitz.play .boot-bg::after { animation-duration: 180ms; }
+#boot.blitz.play .b-fill { animation: bFill 150ms ease forwards; }
+#boot.blitz.play .b-edge { animation: bDraw 220ms cubic-bezier(0.5, 0, 0.2, 1) forwards; }
+#boot.blitz.play .b-l { animation: bDrawL 220ms cubic-bezier(0.5, 0, 0.2, 1) 30ms forwards; }
+#boot.blitz.play .b-dot { animation: bDot 260ms var(--spring) 120ms forwards; }
+#boot.blitz.play .b-halo { animation: bHalo 300ms ease 130ms forwards; }
+#boot.blitz.play .b-sheen { animation: bSheen 280ms ease-in-out 170ms forwards; }
+#boot.blitz.play .boot-flash { animation: flash 300ms ease-out 120ms both; }
+#boot.blitz.play .boot-rays { animation: raysIn 320ms ease 120ms forwards; }
+#boot.blitz.play .boot-wave { animation: wave 480ms cubic-bezier(0.15, 0.7, 0.3, 1) 130ms forwards; }
+#boot.blitz.play .boot-wave.w2 { animation-delay: 170ms; animation-duration: 540ms; }
+#boot.blitz.play .boot-word span { animation: slam 260ms cubic-bezier(0.2, 0.8, 0.3, 1.15) calc(140ms + var(--d) / 3) both; }
+#boot.blitz.exit .boot-zoom { animation: zoomIn 400ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+#boot.blitz.exit .boot-glow { animation: glowOut 400ms cubic-bezier(0.6, 0, 0.8, 0.2) forwards; }
+#boot.blitz.exit .boot-rays { animation: raysOut 360ms ease-in forwards; }
+#boot.blitz.exit .boot-vignette { animation: bootSkip 280ms ease 60ms forwards; }
+#boot.blitz.exit .boot-bg { animation: bootSkip 240ms ease 110ms forwards; }
+#boot.blitz.exit .boot-flash { animation: exitFlash 380ms ease forwards; }

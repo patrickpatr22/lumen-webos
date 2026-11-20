@@ -1,5 +1,37 @@
 # Änderungen
 
+## 2026-11-20 – Lumen 1.8.0, Leiste 1.2.4, tvclean Update 9: flüssiger und schneller
+
+### Lumen 1.8.0
+- **Weniger Arbeit für den Grafikchip:** Pro Bild sind nur noch etwa 8 statt 15 Megapixel Ebenen zu
+  zeichnen. Licht und Abdunklung des Hintergrunds stecken in einer undurchsichtigen Mini-Leinwand
+  (eine Ebene statt drei, alles darunter fällt weg). Das Dock schneidet mit `overflow` statt `clip-path`
+  ab, die Seite ist nicht mehr 2508 px breit. Zeigerlicht, Bild-Hintergrund und Hilfslinien werden nicht
+  gezeichnet, solange man sie nicht sieht.
+- **Ruhige Rückkehr aus einer App:** Die ersten 1,2 s ruhen Atmen, Schweben und Licht, der neue Gruß
+  kommt nach 0,7 s, der Abgleich nach 2,5 s. Ändert sich nur der Verbunden-Status eines Eingangs,
+  werden die Punkte angepasst statt alle Kacheln neu gebaut. Die App-Liste kommt mit wenigen Feldern
+  (statt mehrerer hundert KB JSON), die Vorschaubilder werden höchstens alle 5 Minuten neu eingelesen.
+- **Ein/Aus direkt von webOS** (`tvpower/getPowerState`): Beim Ausschalten deckt Lumen schwarz ab, beim
+  Einschalten startet die Animation sofort – auch ohne Tiefschlaf. Ohne Antwort des Dienstes bleibt die
+  Erkennung über die Uhr.
+- **Neue Länge „Blitz“** (ca. 0,8 s) unter Anpassen → Animationen → Länge.
+- **Gebündelt:** eine CSS- und eine JS-Datei (verkleinert auf 99 statt 208 KB), Schrift vorgeladen.
+- **Messen:** Anpassen → Animationen zeigt auch die letzte Rückkehr aus einer App (ab wann flüssig, wie
+  viele Ruckler) und wann webOS das nächste Mal neu startet. Alles auch in `start.log`.
+
+### Lumen Leiste 1.2.4
+- Gebündelt und verkleinert, Schrift vorgeladen.
+
+### tvclean Update 9
+- **Weniger Kaltstarts:** webOS startet den Fernseher beim Ausschalten neu, sobald er 24 h in Betrieb
+  war; das Einschalten danach dauert ~20 s. tvclean setzt die Grenze auf 72 h (`REFRESH_HOURS`,
+  `0` = webOS-Vorgabe), bei jedem Start neu (`init.d/50-tvclean-refresh`).
+- **Home-Taste schneller (go-home):** Die Vordergrund-App kommt aus dem Verlauf des Wächters (kein
+  luna-Aufruf), ein Bild jünger als 60 s wird nicht neu aufgenommen, der zuletzt funktionierende
+  Aufnahme-Dienst wird zuerst gefragt, Lumen startet vor dem dauerhaften Speichern.
+- Die bereinigte Konfiguration bleibt liegen, bis sich `tvclean.conf` ändert.
+
 ## 2026-11-20 – Lumen 1.7.0: schneller Start
 
 ### Lumen 1.7.0

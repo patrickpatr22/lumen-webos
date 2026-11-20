@@ -54,21 +54,27 @@ WinForms- und Compression-Bibliotheken), Python 3 mit Pillow.
 
 ```sh
 npm install -g @webos-tools/cli
+npm install -g terser          # optional: verkleinert die Skripte beim Bündeln
 sudo apt install mono-mcs libmono-system-windows-forms4.0-cil \
   libmono-system-io-compression4.0-cil libmono-system-io-compression-filesystem4.0-cil zip
 pip install pillow
 
-sh scripts/build.sh          # → dist/lumen.ipk, lumen-leiste.ipk, tvclean-update8.zip,
+sh scripts/build.sh          # → dist/lumen.ipk, lumen-leiste.ipk, tvclean-update9.zip,
                              #   Lumen-Installer.exe, Lumen-Komplett.zip
 ```
 
-Einzeln: `ares-package lumen`, `ares-package leiste`, `sh installer/build.sh`.
+`build.sh` packt nicht die Quellordner, sondern gebündelte Kopien: `scripts/bundle.js` fasst alle
+Stylesheets und Skripte einer App zu `css/app.css` und `js/app.js` zusammen (mit terser verkleinert, ES5).
+Der Fernseher lädt beim Start so zwei statt zwanzig Dateien. Zum Ausprobieren:
+`node scripts/bundle.js lumen /tmp/lumen-app`.
+
+Einzeln (ungebündelt): `ares-package lumen`, `ares-package leiste`, `sh installer/build.sh`.
 
 Der Installer hat einen Selbsttest ohne Oberfläche:
 
 ```sh
-mono installer/Lumen-Installer.exe --info dist/lumen.ipk dist/tvclean-update8.zip
-mono installer/Lumen-Installer.exe --stage /tmp/lumen-inst-test dist/*.ipk dist/tvclean-update8.zip
+mono installer/Lumen-Installer.exe --info dist/lumen.ipk dist/tvclean-update9.zip
+mono installer/Lumen-Installer.exe --stage /tmp/lumen-inst-test dist/*.ipk dist/tvclean-update9.zip
 ```
 
 ## Tests
@@ -85,8 +91,14 @@ python3 tests/ui/lumen_test.py
 
 Die UI-Tests prüfen unter anderem Start-Animation, Vorschaukarte, Einstellungen, WLED, Web-Backend
 (echter Node-Server), Hintergründe, Source-Leiste (offene Apps, Schließen, vorgeladene Apps) und die
-Schnelleinstellungen mit Tastatur und Maus. Mit `LUMEN_DIR` und `LEISTE_DIR` lassen sie sich auf
-entpackte IPKs richten.
+Schnelleinstellungen mit Tastatur und Maus, dazu Leistung (eine Hintergrundebene, kein Neuaufbau bei
+geändertem Eingangsstatus, Ruhe nach der Rückkehr) und Ein/Aus über `tvpower`. Mit `LUMEN_DIR` und
+`LEISTE_DIR` lassen sie sich auf gebündelte Ordner oder entpackte IPKs richten:
+
+```sh
+node scripts/bundle.js lumen /tmp/lb && node scripts/bundle.js leiste /tmp/leb
+LUMEN_DIR=/tmp/lb LEISTE_DIR=/tmp/leb python3 tests/ui/lumen_test.py
+```
 
 ## Im Browser ansehen
 

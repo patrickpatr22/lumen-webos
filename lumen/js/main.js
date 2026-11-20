@@ -94,6 +94,7 @@
 
   function onKeyDown(e) {
     var k = e.keyCode;
+    if (L.anim.covered()) L.anim.uncover();       // abgedeckt fürs Einschalten, aber doch bedient
     var back = k === KEY.BACK || k === KEY.ESC || k === KEY.BACKSPACE;
     if (S.mode === 'boot') {                       // jede Taste überspringt die Start-Animation
       e.preventDefault();
@@ -194,27 +195,37 @@
 
   function afterShow() {
     if (L.timing) L.timing.mark('usable');
-    L.greet.next();
     bumpIdle();
     L.wled.color(S.accent);
+    // Neuer Gruß erst, wenn sich alles gesetzt hat: das Tippen ändert sonst genau in den
+    // ersten Momenten nach der Rückkehr laufend Text, während der Fernseher noch alles neu zeichnet
+    clearTimeout(greetTimer);
+    greetTimer = setTimeout(function () { if (!document.hidden) L.greet.next(); }, 700);
     if (deferred) { var d = deferred; deferred = null; setTimeout(d, 1200); }
   }
+  var greetTimer = null;
 
   // Beim Start nicht Nötiges (Web-Backend, Leiste-/Autoshot-Schalter, Abgleich der App-Liste)
   // läuft erst, wenn Lumen steht – vorher würde es mit der Animation um den Homebrew-Dienst konkurrieren
   var deferred = null;
 
-  // Arbeit, die nach dem Zurückkommen nicht sofort sein muss, kommt erst, wenn alles steht
+  // Arbeit, die nach dem Zurückkommen nicht sofort sein muss, kommt erst, wenn alles steht:
+  // Eingangsstatus (und höchstens einmal pro Minute die App-Liste). Den Bestand an Vorschaubildern
+  // braucht es nur selten neu – neue Bildschirmfotos bringt go-home direkt mit, Änderungen im
+  // Web-Backend meldet backend.watch.
+  var lastSync = 0;
   function later() {
     clearTimeout(laterTimer);
     laterTimer = setTimeout(function () {
       if (document.hidden) return;
       L.data.refresh(false);
+      if (Date.now() - lastSync < 300000) return;
+      lastSync = Date.now();
       L.preview.sync().then(function () {
         var it = L.home.currentItem();
         if (it) L.home.updateArt(it, false, false, true);
       });
-    }, 1600);
+    }, 2500);
   }
 
   // Lumen kommt aus dem Hintergrund zurück: nach dem Einschalten Start-Animation,
@@ -245,7 +256,7 @@
     bringToFront();
     closeLayers();
     applyLaunchParams(launchParams(), returning);
-    if (returning) { S.away = true; wake(); }
+    if (returning) { S.away = true; if (L.timing) L.timing.watchReturn(); wake(); }
     else bumpIdle();                              // war schon zu sehen: nur die Auswahl springt
   }
 
@@ -257,15 +268,26 @@
       clearTimeout(laterTimer);
       S.away = true;
       L.anim.markHidden();
+      L.anim.uncover();
+      clearTimeout(greetTimer);
+      clearTimeout(settleTimer);
+      document.body.classList.remove('settling');
       L.wled.leave();
       L.preview.stopLive();
       closeLayers();
       return;
     }
+    // Die ersten Momente zeichnet der Fernseher alles neu (er gibt die Grafik einer App im
+    // Hintergrund frei) – so lange ruhen die Dauer-Animationen, damit nichts ruckelt
+    document.body.classList.add('settling');
+    if (L.timing) L.timing.watchReturn();
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () { document.body.classList.remove('settling'); }, 1200);
     // Kurz warten: kommt gleich ein webOSRelaunch (Home/Source), übernimmt der
     clearTimeout(wakeTimer);
     wakeTimer = setTimeout(wake, 150);
   }
+  var settleTimer = null;
 
   // Bereit, wenn die sichtbaren Symbole und das Bild der Karte dekodiert sind
   function decodeVisible() {
@@ -335,8 +357,11 @@
     });
 
     L.greet.start();
-    L.anim.watchWake(function () { if (S.mode === 'home' || S.mode === 'settings') replayBoot(); });
+    var onPowerOn = function () { if (S.mode === 'home' || S.mode === 'settings') replayBoot(); };
+    L.anim.watchWake(onPowerOn);
+    L.anim.watchPower(onPowerOn);
     deferred = function () {
+      lastSync = Date.now();
       if (!early) L.data.refresh(false);
       L.preview.syncAutoshot();
       L.bar.sync(false);

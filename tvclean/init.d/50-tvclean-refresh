@@ -1,0 +1,12 @@
+#!/bin/sh
+# tvclean: webOS startet den Fernseher erst nach REFRESH_HOURS Betriebsstunden neu (Standard 72
+# statt 24) – weniger Kaltstarts. Läuft im Hintergrund weiter, bis der Dienst bereit ist.
+TVC_TAG=boot-refresh
+TVC_LIB="${TVC_ROOT:-}/var/lib/webosbrew/tvclean/lib"
+[ -f "$TVC_LIB/common.sh" ] || exit 0
+. "$TVC_LIB/common.sh"
+. "$TVC_LIB/refresh.sh"
+load_conf
+[ "${REFRESH_HOURS:-0}" -gt 0 ] 2>/dev/null || exit 0
+( refresh_apply "$REFRESH_HOURS" "${TVC_RF_TRIES:-30}" "${TVC_RF_WAIT:-10}" ) </dev/null >/dev/null 2>&1 &
+exit 0

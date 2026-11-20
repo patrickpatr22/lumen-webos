@@ -127,6 +127,20 @@
     measure();
   }
 
+  // Nur der Verbunden-Status der Eingänge hat sich geändert: Punkte und Untertitel anpassen.
+  // false, wenn die Reihe nicht passt (dann baut der Aufrufer alles neu).
+  function updateInputs() {
+    var items = S.rows[1].items, nodes = S.nodes[1] || [];
+    if (nodes.length !== items.length) return false;
+    items.forEach(function (it, k) {
+      var n = nodes[k], d = n.querySelector('.chip-dot'), sub = n.querySelector('.chip-sub');
+      if (d) d.classList.toggle('on', it.connected === true);
+      if (sub && sub.textContent !== it.sub) sub.textContent = it.sub;
+    });
+    if (S.focus.row === 1) updateHero();
+    return true;
+  }
+
   // Positionen einmal pro Neuaufbau messen statt bei jedem Tastendruck
   function measure() {
     S.geo = [0, 1].map(function (r) {
@@ -301,25 +315,53 @@
   }
 
   // ------------------------------------------------------------------
-  // Hintergrundlicht in der Farbe der Auswahl (winzige Canvas, die GPU skaliert sie)
+  // Hintergrundlicht in der Farbe der Auswahl (winzige Canvas, die GPU skaliert sie).
+  // Undurchsichtig und mit eingezeichneter Abdunklung: eine einzige bildschirmgroße Ebene,
+  // die alles darunter verdeckt – der Grafikchip muss den Rest nicht mehr zeichnen.
   // ------------------------------------------------------------------
   function setAmbient(color) {
     if (L.wled) L.wled.color(color);
     var c = L.ambientOf(color || L.DEFAULT_ACCENT);
-    var key = c.map(Math.round).join(',');
+    var drift = document.body.classList.contains('a-ambient');
+    var key = c.map(Math.round).join(',') + (drift ? 'd' : '');
     if (key === S.ambKey) return;
     S.ambKey = key;
     el.hero.style.setProperty('--accent', L.css(c));
     S.ambIdx = 1 - S.ambIdx;
     var on = el.amb[S.ambIdx], off = el.amb[1 - S.ambIdx];
     var c2 = L.mix(c, [60, 80, 255], 0.45);
-    var x = on.getContext('2d'), w = on.width, h = on.height;
-    x.clearRect(0, 0, w, h);
+    var x = on.getContext('2d', { alpha: false }), w = on.width, h = on.height;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.fillStyle = '#07080c';
+    x.fillRect(0, 0, w, h);
+    // Lichter liegen wie bis 1.7 auf einer 112 % großen Fläche (für „Licht wandert“)
+    if (!drift) x.setTransform(1.12, 0, 0, 1.12, -0.06 * w, -0.06 * h);
     blob(x, w * 0.80, h * 0.24, w * 0.62, c, 0.85);
     blob(x, w * 0.04, h * 1.00, w * 0.56, c2, 0.42);
     blob(x, w * 0.42, h * 0.52, w * 0.50, c, 0.18);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (!drift) shade(x, w, h);          // sonst übernimmt das .shade-Element (es wandert nicht mit)
     on.classList.add('on');
     off.classList.remove('on');
+  }
+  // wie .shade in base.css: Vignette (1400 × 900 px um 50 %/40 %), darüber Verlauf nach unten
+  function shade(x, w, h) {
+    var k = w / 1920;
+    x.save();
+    x.translate(w * 0.5, h * 0.4);
+    x.scale(1, 900 / 1400);
+    var r = x.createRadialGradient(0, 0, 0, 0, 0, 1400 * k);
+    r.addColorStop(0, 'rgba(0,0,0,0)');
+    r.addColorStop(1, 'rgba(0,0,0,0.42)');
+    x.fillStyle = r;
+    x.fillRect(-w, -h * 2, w * 2, h * 4);
+    x.restore();
+    var g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(7,8,12,0)');
+    g.addColorStop(0.55, 'rgba(7,8,12,0.30)');
+    g.addColorStop(1, 'rgba(7,8,12,0.82)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, w, h);
   }
   function blob(x, cx, cy, r, col, a) {
     var g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -507,7 +549,7 @@
   }
 
   L.home = {
-    renderRows: renderRows, measure: measure, applyFocus: applyFocus, decorate: decorate,
+    renderRows: renderRows, updateInputs: updateInputs, measure: measure, applyFocus: applyFocus, decorate: decorate,
     currentItem: currentItem, tileEl: tileEl, move: move, activate: activate, longPress: longPress,
     launch: launch, focusById: focusById, rerender: rerender, relayout: relayout, goFirst: goFirst,
     updateArt: updateArt, replayArt: replayArt, setAmbient: setAmbient, fitTitle: fitTitle,

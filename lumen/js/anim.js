@@ -16,6 +16,7 @@
   // Kurz (Standard): kein Halten – die Startseite steht schon mit dem Stand vom letzten Mal,
   // was noch fehlt, kommt danach. Nur beim allerersten Start (nichts gespeichert) höchstens 1,5 s.
   var STYLES = {
+    blitz: { intro: 380, max: 380, maxCold: 1200, exit: 420, reveal: 110 },
     short: { intro: 800, max: 800, maxCold: 1500, exit: 560, reveal: 180 },
     long: { intro: 3500, max: 5000, maxCold: 9000, exit: 1000, reveal: 360 }
   };
@@ -37,7 +38,9 @@
     b.classList.toggle('a-float', m && a.float);
     b.classList.toggle('a-breathe', m && a.breathe);
     b.classList.toggle('a-pointer', m && a.pointer);
+    var amb = b.classList.contains('a-ambient');
     b.classList.toggle('a-ambient', m && a.ambient);
+    if (amb !== b.classList.contains('a-ambient')) { S.ambKey = ''; L.home.setAmbient(S.accent); }  // Abdunklung wandert in/aus der Leinwand
     b.setAttribute('data-swap', m ? a.swap : 'off');
     b.setAttribute('data-select', m ? a.select : 'off');
     if (!m || !a.pointer) L.home.pointerIdle();
@@ -88,12 +91,16 @@
     B.playing = true;
     S.mode = 'boot';
     n.hidden = false;
-    n.classList.remove('pending', 'play', 'skip', 'exit', 'short');
-    n.classList.toggle('short', st === STYLES.short);
-    document.body.classList.toggle('quick', st === STYLES.short);
+    clearTimeout(B.coverTimer);
+    B.covered = false;
+    B.wokeAt = Date.now();
+    n.classList.remove('pending', 'play', 'skip', 'exit', 'short', 'blitz');
+    n.classList.toggle('short', st !== STYLES.long);          // Blitz baut auf Kurz auf
+    n.classList.toggle('blitz', st === STYLES.blitz);
+    document.body.classList.toggle('quick', st !== STYLES.long);
     void n.offsetWidth;
     n.classList.add('play');
-    L.timing && L.timing.mark('boot');
+    if (L.timing) { L.timing.mark('boot'); L.timing.cancelReturn(); }
     var introDone = new Promise(function (res) { B.timer = setTimeout(res, st.intro); });
     var cap = new Promise(function (res) { B.cap = setTimeout(res, Math.max(st.intro, S.loaded ? st.max : st.maxCold)); });
     Promise.race([Promise.all([introDone, Promise.resolve(ready).catch(function () {})]), cap]).then(function () {
@@ -190,6 +197,61 @@
       .catch(function () { return 'boot'; });
   }
 
+  // ------------------------------------------------------------------
+  // Ein/Aus direkt von webOS (tvpower): beim Ausschalten schon schwarz abdecken, damit nach dem
+  // Einschalten nicht kurz das alte Menü aufblitzt, und beim Einschalten sofort starten – ohne auf
+  // die nächste Uhr-Abfrage zu warten. Erkennt auch ein Einschalten ohne echten Tiefschlaf
+  // (Active Standby), bei dem die Uhr nicht springt. Ohne Antwort des Dienstes bleibt es bei watchWake.
+  // „Screen Off“ (Bild aus, Ton läuft) zählt nicht als Ausschalten.
+  // ------------------------------------------------------------------
+  var power = { armed: false, state: '' };
+  function isOff(r) {
+    var st = String(r.state || ''), pr = String(r.processing || '');
+    if (/screen ?off|screen ?saver/i.test(st) && !/standby|suspend|power ?off/i.test(pr)) return false;
+    return /standby|suspend|power ?off|warm/i.test(st) || /active standby|suspend|power ?off|prepare/i.test(pr);
+  }
+  function cover() {
+    if (B.playing || document.hidden || !on() || L.prefs.anim.boot === 'off') return;
+    if (S.mode !== 'home' && S.mode !== 'settings') return;
+    B.covered = true;
+    el.boot.classList.remove('play', 'skip', 'exit');
+    el.boot.classList.add('pending');
+    el.boot.hidden = false;
+    clearTimeout(B.coverTimer);
+    // Sicherheit: kam doch kein Einschalten (oder es wurde nicht gemeldet), nach 8 s wieder frei –
+    // im Standby sieht man davon nichts, beim echten Einschalten startet ohnehin die Animation
+    B.coverTimer = setTimeout(uncover, 8000);
+  }
+  function uncover() {
+    clearTimeout(B.coverTimer);
+    if (!B.covered || B.playing) return;
+    B.covered = false;
+    hideCover();
+  }
+  function watchPower(onWake) {
+    if (!Luna.available() || !Luna.subscribe) return;
+    Luna.subscribe('luna://com.webos.service.tvpower/power/getPowerState', {}, function (r) {
+      if (!r || r.returnValue === false) return;
+      if (!r.state && !r.processing) return;
+      power.state = String(r.state || '');
+      if (isOff(r)) {
+        power.armed = true;
+        cover();
+        return;
+      }
+      if (!/^active$/i.test(power.state) || r.processing || !power.armed) return;
+      power.armed = false;
+      // gleich nach einer Erkennung über die Uhr (oder umgekehrt) nicht doppelt starten
+      if (B.playing || Date.now() - (B.wokeAt || 0) < 4000) { uncover(); return; }
+      if (document.hidden) { uncover(); return; }        // wird Lumen sichtbar, übernimmt wake() in main.js
+      drift0 = drift();                                   // den Uhrsprung verbrauchen: watchWake startet nicht nochmal
+      lastCheck = window.performance && performance.now ? performance.now() : 0;
+      if (L.timing) L.timing.wake(0);
+      if (on() && L.prefs.anim.boot !== 'off' && (S.mode === 'home' || S.mode === 'settings')) onWake();
+      else { uncover(); if (L.timing) L.timing.mark('usable'); }
+    });
+  }
+
   // Lumen war beim Ausschalten vorne? Dann merkt das hier den Sprung beim Einschalten.
   function watchWake(onWake) {
     setInterval(function () {
@@ -202,8 +264,9 @@
 
   L.anim = {
     apply: apply, build: build, playBoot: playBoot, skip: skip, hideCover: hideCover, exit: exit,
-    decide: decide, markHidden: markHidden, watchWake: watchWake,
+    decide: decide, markHidden: markHidden, watchWake: watchWake, watchPower: watchPower, uncover: uncover,
     playing: function () { return B.playing; },
-    styleOf: function () { return L.prefs.anim.bootStyle === 'long' ? 'long' : 'short'; }
+    covered: function () { return !!B.covered; },
+    styleOf: function () { var s = L.prefs.anim.bootStyle; return s === 'long' || s === 'blitz' ? s : 'short'; }
   };
 })(window.Lumen);

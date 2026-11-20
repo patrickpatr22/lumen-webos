@@ -3,53 +3,101 @@
 # Ist in Lumen „Vorschau → Automatisch aufnehmen“ an (Datei autoshot.on), wird vorher
 # ein kleines Bild der laufenden App aufgenommen. Lumen zeigt es als Vorschau.
 # Gedacht für die Tastenbelegung (LG Input Hook → Execute):  sh /home/root/go-home
+#
+# Auf Tempo getrimmt (seit Update 9) – alles, was nicht vor dem Start von Lumen sein muss, kommt danach:
+#   - welche App vorne läuft, steht schon im Verlauf des Home-Wächters (kein luna-Aufruf),
+#   - ist das letzte Bild dieser App jünger als SHOT_MAX_AGE (60 s), wird keins aufgenommen,
+#   - der zuletzt funktionierende Aufnahme-Dienst wird zuerst gefragt,
+#   - das Bild landet zuerst im App-Ordner (Lumen braucht es sofort), dauerhaft gespeichert wird danach.
 TVC_LIB="${TVC_ROOT:-}/var/lib/webosbrew/tvclean/lib"
 . "$TVC_LIB/common.sh"
+. "$TVC_LIB/homewatch.sh"
 load_conf
 [ -n "$LAUNCHER_ID" ] || exit 0
 
 DATA="${TVC_ROOT:-}/var/lib/webosbrew/lumen"
 PARAMS='{"focus":"apps"}'
+PERSIST=""
 
-if [ -f "$DATA/autoshot.on" ]; then
-    TMO=""
-    if command -v timeout >/dev/null 2>&1 && timeout 2 true 2>/dev/null; then
-        TMO="timeout 2"
+TMO=""
+if command -v timeout >/dev/null 2>&1 && timeout 2 true 2>/dev/null; then TMO="timeout 2"; fi
+
+# Vordergrund-App: aus dem Verlauf des Wächters, wenn er läuft und sich in der letzten
+# Sekunde nichts geändert hat – sonst beim App-Manager nachfragen
+fg_app() {
+    if [ -s "$TVC_FG_LOG" ] && homewatch_running; then
+        _l=$(tail -n 1 "$TVC_FG_LOG" 2>/dev/null)
+        _ts=${_l%% *}; _id=${_l#* }
+        _now=$(date +%s 2>/dev/null)
+        if [ -n "$_ts" ] && [ -n "$_now" ] && [ $((_now - _ts)) -ge 1 ] 2>/dev/null && is_valid_id "$_id"; then
+            echo "$_id"
+            return 0
+        fi
     fi
     # shellcheck disable=SC2086
-    FG=$($TMO luna-send -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>/dev/null \
-        | sed -n 's/.*"appId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    $TMO luna-send -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>/dev/null \
+        | sed -n 's/.*"appId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1
+}
+
+# Alter einer Datei in Sekunden (groß, wenn es sie nicht gibt)
+age_of() {
+    [ -f "$1" ] || { echo 999999; return; }
+    _m=$(date -r "$1" +%s 2>/dev/null || stat -c %Y "$1" 2>/dev/null)
+    _n=$(date +%s 2>/dev/null)
+    [ -n "$_m" ] && [ -n "$_n" ] && echo $((_n - _m)) || echo 999999
+}
+
+if [ -f "$DATA/autoshot.on" ]; then
+    FG=$(fg_app)
     is_valid_id "$FG" || FG=""
     case $FG in
         ""|"$LAUNCHER_ID"|com.webos.app.home|com.webos.app.livetv*) ;;
         *)
-            if [ ! -f "$DATA/shots/$FG.pin" ]; then
+            if [ ! -f "$DATA/shots/$FG.pin" ] && [ "$(age_of "$DATA/shots/$FG.jpg")" -ge "${SHOT_MAX_AGE:-60}" ] 2>/dev/null; then
                 TMP="${TVC_TMP:-/tmp}/lumen-shot.jpg"
                 rm -f "$TMP"
-                # je nach webOS heißt der Dienst com.webos.service.capture oder …tv.capture
-                for SVC in com.webos.service.capture com.webos.service.tv.capture; do
+                # je nach webOS heißt der Dienst com.webos.service.capture oder …tv.capture;
+                # der zuletzt erfolgreiche zuerst
+                SVCS="com.webos.service.capture com.webos.service.tv.capture"
+                LAST=$(cat "$TVC_STATE/capture.svc" 2>/dev/null)
+                case $LAST in com.webos.service.capture|com.webos.service.tv.capture) SVCS="$LAST $SVCS" ;; esac
+                USED=""
+                for SVC in $SVCS; do
+                    [ "$SVC" = "$USED" ] && continue
                     # shellcheck disable=SC2086
                     $TMO luna-send -n 1 "luna://$SVC/executeOneShot" \
                         "{\"path\":\"$TMP\",\"method\":\"DISPLAY\",\"format\":\"JPG\",\"width\":640,\"height\":360}" \
                         >/dev/null 2>&1
-                    [ -s "$TMP" ] && break
+                    USED=$SVC
+                    if [ -s "$TMP" ]; then
+                        [ "$SVC" = "$LAST" ] || echo "$SVC" > "$TVC_STATE/capture.svc" 2>/dev/null
+                        break
+                    fi
                 done
                 SIZE=0
                 [ -s "$TMP" ] && SIZE=$(wc -c < "$TMP" 2>/dev/null | tr -d ' ')
                 # Fast leere Bilder (kopiergeschützte Inhalte bleiben schwarz) nicht übernehmen
                 if [ "${SIZE:-0}" -ge "${SHOT_MIN_BYTES:-7000}" ] 2>/dev/null; then
-                    mkdir -p "$DATA/shots" && cp -f "$TMP" "$DATA/shots/$FG.jpg"
                     DIR=$(app_dir_of "$LAUNCHER_ID" luna)
                     if [ -n "$DIR" ]; then
                         mkdir -p "$DIR/cache/shots" 2>/dev/null && cp -f "$TMP" "$DIR/cache/shots/$FG.jpg" 2>/dev/null
                     fi
                     PARAMS="{\"focus\":\"apps\",\"shot\":\"$FG\",\"t\":\"$(date +%s 2>/dev/null)\"}"
+                    PERSIST=$FG
+                else
+                    rm -f "$TMP"
                 fi
-                rm -f "$TMP"
             fi
             ;;
     esac
 fi
 
-exec luna-send -n 1 luna://com.webos.applicationManager/launch \
+luna-send -n 1 luna://com.webos.applicationManager/launch \
     "{\"id\":\"$LAUNCHER_ID\",\"params\":$PARAMS}" >/dev/null 2>&1
+
+# erst jetzt dauerhaft ablegen (überlebt Lumen-Updates)
+if [ -n "$PERSIST" ]; then
+    mkdir -p "$DATA/shots" && cp -f "$TMP" "$DATA/shots/$PERSIST.jpg"
+    rm -f "$TMP"
+fi
+exit 0
