@@ -40,15 +40,29 @@
   // Rückkehr aus einer App: wie schnell kommt das erste Bild, ab wann läuft alles flüssig?
   // Zählt 3 s lang die Bildabstände (requestAnimationFrame); über 50 ms = Ruckler. Zu jedem
   // Ruckler wird gemerkt, was Lumen kurz davor angestoßen hat (note): Vorschau, Gruß, Abgleich …
+  // Lange Aufgaben (> 50 ms) im Hauptfaden sagen, ob in einem Ruckler Lumen selbst gerechnet hat
+  // (Skript, Stil, Layout) – oder ob der Fernseher gezeichnet hat und Lumen nur warten musste.
   var WATCH_MS = 3000;
-  var watching = false, cancelled = false, w0 = 0, notes = [];
+  var watching = false, cancelled = false, w0 = 0, notes = [], tasks = [], obs = null;
   function note(label) {
     if (watching) notes.push([Math.round(now() - w0), label]);
   }
   function cause(start, end) {
-    var hit = '';
-    notes.forEach(function (n) { if (n[0] <= end && n[0] >= start - 250) hit = n[1]; });
-    return hit;
+    var busy = 0, hits = [];
+    tasks.forEach(function (t) { busy += Math.max(0, Math.min(end, t[0] + t[1]) - Math.max(start, t[0])); });
+    notes.forEach(function (n) { if (n[0] <= end && n[0] >= start - 250 && hits.indexOf(n[1]) < 0) hits.push(n[1]); });
+    var who = !obs ? '' : busy >= (end - start) * 0.5 ? 'Lumen rechnet' : 'Fernseher zeichnet';
+    return [who].concat(hits.length ? ['dabei: ' + hits.join(', ')] : []).filter(Boolean).join('; ');
+  }
+  function observeTasks() {
+    tasks = [];
+    if (obs || !window.PerformanceObserver) return;
+    try {
+      obs = new PerformanceObserver(function (l) {
+        l.getEntries().forEach(function (e) { if (watching) tasks.push([Math.round(e.startTime - w0), Math.round(e.duration)]); });
+      });
+      obs.observe({ entryTypes: ['longtask'] });
+    } catch (e) { obs = null; }
   }
   function watchReturn() {
     if (watching || !window.requestAnimationFrame) return;
@@ -56,6 +70,7 @@
     cancelled = false;
     notes = [];
     var t0 = w0 = now(), last = t0, first = null, list2 = [], smooth = 0, worst = 0;
+    observeTasks();
     requestAnimationFrame(function f() {
       var n = now(), d = n - last;
       last = n;
@@ -69,7 +84,8 @@
       watching = false;
       if (cancelled || n - t0 < WATCH_MS) return;           // doch Start-Animation oder wieder weg
       var r = { at: Date.now(), kind: 'return', first: first, smooth: Math.max(first, smooth), janks: list2.length, worst: worst,
-        list: list2.map(function (j) { return [j[0], j[1], cause(j[0], j[0] + j[1])]; }) };
+        list: list2.map(function (j) { return [j[0], j[1], cause(j[0], j[0] + j[1])]; }),
+        busy: tasks.reduce(function (a, t) { return a + t[1]; }, 0) };
       push(RKEY, r);
       writeLog(r);
     });
@@ -105,6 +121,7 @@
     if (r.kind === 'return') {
       return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
         ' return erstesBild=' + r.first + 'ms fluessigAb=' + r.smooth + 'ms ruckler=' + r.janks + ' schlimmster=' + r.worst + 'ms' +
+        (r.busy != null ? ' lumenRechnet=' + r.busy + 'ms' : '') +
         (r.list && r.list.length ? ' [' + r.list.map(function (j) { return j[0] + '+' + j[1] + (j[2] ? ':' + j[2] : ''); }).join(' ') + ']' : '');
     }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +

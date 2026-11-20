@@ -75,11 +75,8 @@
   /* gläserner Rahmen: oben links hell, unten rechts gedämpft */
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.46), rgba(214, 222, 255, 0.17) 34%,
     rgba(140, 152, 205, 0.12) 64%, rgba(255, 255, 255, 0.26));
-  box-shadow:
-    6px 5px 0 -1px rgba(132, 144, 196, 0.50),      /* Kante rechts/unten = Dicke der Platte */
-    7px 7px 0 0 rgba(6, 8, 16, 0.32),
-    24px 36px 58px rgba(0, 0, 0, 0.44),
-    0 8px 22px rgba(0, 0, 0, 0.22);
+  /* Kante rechts/unten (Dicke der Platte) und Schatten: als Bild, siehe base.css
+     (6px 5px 0 -1px, 7px 7px 0 0, 24px 36px 58px, 0 8px 22px) */
   backface-visibility: hidden;
   will-change: transform, opacity;
 }
@@ -188,7 +185,7 @@
   align-items: center;
   justify-content: center;
   background: linear-gradient(150deg, #2b3140, #151922);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.42);
+  /* Schatten 0 12px 24px als Bild (::before, siehe unten) */
   transform: scale(0.92);           /* nicht gewählt: etwas kleiner, die Auswahl hebt sich ab */
   transition: transform calc(300ms * var(--tk, 1)) var(--ease);
   will-change: transform;
@@ -286,8 +283,8 @@
   box-shadow:
     inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.45),
     inset -1px -1px 0.5px rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    0 14px 30px rgba(0, 0, 0, 0.30);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  /* Schatten 0 14px 30px als Bild (::before, siehe unten) */
   transition: transform calc(220ms * var(--tk, 1)) var(--ease);
   will-change: transform;
 }
@@ -326,6 +323,12 @@
 .chip.is-focused .chip-dot.on { background: #16a34a; box-shadow: none; }
 
 /* ---------- Hilfslinien (strukturierter Aufbau) ---------- */
+/* Schatten als Bild (scripts/make-shadows.py, Erklärung in base.css) */
+.art-card { border-image: url(../img/shadow-card.png) 244 312 316 264 / 244px 312px 316px 264px / 53px 113px 125px 65px; }
+.chip { border-image: url(../img/shadow-chip.png) 75 146 103 146 / 75px 146px 103px 146px / 33px 47px 61px 47px; }
+.chip.is-focused { border-image: none; }              /* gewählt: eigener, kräftigerer Schatten */
+.tile-face { border-image: url(../img/shadow-tile.png) 116 137 140 137 / 116px 137px 140px 137px / 26px 38px 50px 38px; }
+
 #guides { position: fixed; inset: 0; pointer-events: none; display: none; }
 body.build-structured #guides { display: block; }
 #guides .g {

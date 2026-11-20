@@ -68,6 +68,11 @@ Stylesheets und Skripte einer App zu `css/app.css` und `js/app.js` zusammen (mit
 Der Fernseher lädt beim Start so zwei statt zwanzig Dateien. Zum Ausprobieren:
 `node scripts/bundle.js lumen /tmp/lumen-app`.
 
+Die weichen Schatten (Glas-Dock, Uhr, Vorschaukarte, Eingänge, Kacheln) sind fertige Bilder in
+`lumen/img/shadow-*.png`, erzeugt mit `python3 scripts/make-shadows.py` (numpy, Pillow). Wer einen
+Schatten oder eine Größe ändert, passt dort die Werte an und übernimmt die ausgegebenen Zahlen in
+`border-image` (base.css, home.css).
+
 Einzeln (ungebündelt): `ares-package lumen`, `ares-package leiste`, `sh installer/build.sh`.
 
 Der Installer hat einen Selbsttest ohne Oberfläche:

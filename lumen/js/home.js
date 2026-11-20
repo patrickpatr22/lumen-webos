@@ -327,7 +327,10 @@
     if (key === S.ambKey) return;
     S.ambKey = key;
     el.hero.style.setProperty('--accent', L.css(c));
-    S.ambIdx = 1 - S.ambIdx;
+    // Gleich nach der Rückkehr aus einer App ohne Überblenden: sonst zeichnet der Fernseher
+    // 0,7 s lang zwei bildschirmgroße Ebenen – genau dann, wenn er ohnehin alles neu zeichnet
+    var instant = Date.now() - (S.returnAt || 0) < 1500 && el.amb[S.ambIdx].classList.contains('on');
+    if (!instant) S.ambIdx = 1 - S.ambIdx;
     var on = el.amb[S.ambIdx], off = el.amb[1 - S.ambIdx];
     var c2 = L.mix(c, [60, 80, 255], 0.45);
     var x = on.getContext('2d', { alpha: false }), w = on.width, h = on.height;

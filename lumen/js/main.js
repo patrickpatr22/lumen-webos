@@ -269,7 +269,7 @@
     bringToFront();
     closeLayers();
     applyLaunchParams(launchParams(), returning);
-    if (returning) { S.away = true; if (L.timing) L.timing.watchReturn(); wake(); }
+    if (returning) { S.away = true; S.returnAt = Date.now(); if (L.timing) L.timing.watchReturn(); wake(); }
     else bumpIdle();                              // war schon zu sehen: nur die Auswahl springt
   }
 
@@ -283,27 +283,20 @@
       L.anim.markHidden();
       L.anim.uncover();
       clearTimeout(greetTimer);
-      clearTimeout(settleTimer);
-      document.body.classList.remove('settling');
       L.wled.leave();
       L.preview.stopLive();
       closeLayers();
       return;
     }
     // Die ersten Momente zeichnet der Fernseher alles neu (er gibt die Grafik einer App im
-    // Hintergrund frei) – so lange ruhen die Dauer-Animationen, damit nichts ruckelt
-    document.body.classList.add('settling');
+    // Hintergrund frei). Das kurze Anhalten der Dauer-Animationen (1.8.0/1.8.1) hat nichts
+    // gebracht – das Wiederanlaufen kostete auf dem Fernseher selbst einen Ruckler (352 ms).
+    S.returnAt = Date.now();
     if (L.timing) L.timing.watchReturn();
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(function () {
-      if (L.timing) L.timing.note('Animationen laufen wieder');
-      document.body.classList.remove('settling');
-    }, 1200);
     // Kurz warten: kommt gleich ein webOSRelaunch (Home/Source), übernimmt der
     clearTimeout(wakeTimer);
     wakeTimer = setTimeout(wake, 150);
   }
-  var settleTimer = null;
 
   // Bereit, wenn die sichtbaren Symbole und das Bild der Karte dekodiert sind
   function decodeVisible() {

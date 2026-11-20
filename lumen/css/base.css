@@ -55,8 +55,6 @@ svg.plain { fill: none; stroke: currentColor; stroke-linecap: round; stroke-line
 body.paused *, body.saver #bg *, body.saver #art *, body.saver .tile-mag, body.saver .tile-face {
   animation-play-state: paused !important;
 }
-/* Gleich nach der Rückkehr: Dauer-Animationen (Atmen, Schweben, Licht) kurz anhalten */
-body.settling .art-float, body.settling .tile.lit, body.settling .amb { animation-play-state: paused !important; }
 
 /* =====================================================================
    Glas-Material: heller Verlauf, helle Kante oben links, weicher Schatten.
@@ -66,13 +64,25 @@ body.settling .art-float, body.settling .tile.lit, body.settling .amb { animatio
   background:
     radial-gradient(120% 90% at 50% -30%, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0) 62%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 58%, rgba(255, 255, 255, 0.09) 100%);
+  /* nur die feinen Kanten als box-shadow; das weiche Licht unten innen und der große Schatten
+     (0 30px 70px) kommen als fertiges Bild – siehe „Weiche Schatten als Bild“ unten */
   box-shadow:
     inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.50),
     inset -1px -1px 0.5px rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    inset 0 -18px 30px -18px rgba(255, 255, 255, 0.10),
-    0 30px 70px rgba(0, 0, 0, 0.36);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
+
+/* =====================================================================
+   Weiche Schatten als Bild (9-Slice, erzeugt mit scripts/make-shadows.py).
+   Große weiche box-shadows kosteten beim Neuzeichnen (z. B. nach der Rückkehr aus einer App,
+   wenn webOS die Grafik freigegeben hat) mehr als die Hälfte der Zeit. Als Bild sehen sie gleich
+   aus und kosten fast nichts. Gezeichnet als border-image mit outset: liegt wie box-shadow
+   außerhalb der Fläche, ohne die Seite zu vergrößern, und unter dem Inhalt.
+   Werte aus make-shadows.py: Schnitt (= Breite in px) / Rand außen (T R B L).
+   ===================================================================== */
+.dock-bg, #time, .art-card, .chip, .tile-face { border-style: solid; border-width: 0; }
+.dock-bg { border-image: url(../img/shadow-dock.png) 207 306 267 306 / 207px 306px 267px 306px / 77px 107px 137px 107px; }
+#time { border-image: url(../img/shadow-pill.png) 107 256 167 256 / 107px 256px 167px 256px / 77px 107px 137px 107px; }
 
 /* ---------- Hintergrund ---------- */
 #bg { position: fixed; inset: 0; overflow: hidden; transition: opacity 360ms ease; }

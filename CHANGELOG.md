@@ -1,5 +1,22 @@
 # Änderungen
 
+## 2026-11-20 – Lumen 1.8.2: halb so viel Neuzeichnen nach der Rückkehr
+
+Messwerte vom Testgerät (1.8.1): Rückkehr „flüssig nach 1,6 s, 2 Ruckler: bei 0,0 s 1226 ms, bei
+1,2 s 352 ms (Animationen laufen wieder)“. Der erste Ruckler beginnt sofort mit der Rückkehr – webOS
+hat die Grafik von Lumen freigegeben und alles muss neu gezeichnet werden. Der zweite kam vom
+Wiederanlaufen der angehaltenen Animationen.
+
+- **Weiche Schatten als Bild:** Die großen box-shadows (Glas-Dock und Uhr 70 px, Vorschaukarte
+  58 px, Eingänge 30 px, Kacheln 24 px) kosteten mehr als die Hälfte der Zeichenzeit. Jetzt sind es
+  fertige 9-Slice-Bilder (`scripts/make-shadows.py`, gezeichnet als `border-image` mit outset) –
+  gleiches Aussehen, komplettes Neuzeichnen im Test 66 statt 129 ms.
+- Kein Anhalten der Dauer-Animationen nach der Rückkehr mehr (das Wiederanlaufen ruckelte).
+- Gleich nach der Rückkehr wechselt die Hintergrundfarbe ohne Überblenden (sonst zwei
+  bildschirmgroße Ebenen, während ohnehin alles neu gezeichnet wird).
+- Messung: Zu jedem Ruckler steht jetzt, ob Lumen gerechnet hat oder der Fernseher gezeichnet hat
+  (lange Aufgaben im Hauptfaden), und alles, was Lumen in dem Moment angestoßen hat.
+
 ## 2026-11-20 – Lumen 1.8.1: Abgleich nach der Rückkehr im Leerlauf, genauere Messung
 
 Erste Messwerte vom Testgerät: Rückkehr aus einer App „flüssig nach 2,8 s (3 Ruckler)“, der letzte
