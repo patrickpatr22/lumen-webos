@@ -18,6 +18,10 @@
   // Start von Lumen: Seitenstart ist performance.now() = 0
   var PAGE = Math.random().toString(36).slice(2, 8);
   var rec = { kind: 'cold', t0: 0, marks: {}, page: PAGE };
+  // Nach einem Update startet Lumen neu – das ist kein Beenden durch webOS
+  var VKEY = 'lumen.ver', KILLS = 'lumen.kills', prevVer = null;
+  try { prevVer = localStorage.getItem(VKEY); localStorage.setItem(VKEY, L.VERSION); } catch (e) { /* ignorieren */ }
+  var afterUpdate = prevVer !== L.VERSION;
 
   function list(k) {
     try { var a = JSON.parse(localStorage.getItem(k || KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -64,11 +68,12 @@
       obs.observe({ entryTypes: ['longtask'] });
     } catch (e) { obs = null; }
   }
-  function watchReturn() {
+  function watchReturn(awayMs) {
     if (watching || !window.requestAnimationFrame) return;
     watching = true;
     cancelled = false;
     notes = [];
+    var away = awayMs > 0 ? Math.round(awayMs) : null;
     var t0 = w0 = now(), last = t0, first = null, list2 = [], smooth = 0, worst = 0;
     observeTasks();
     requestAnimationFrame(function f() {
@@ -85,7 +90,7 @@
       if (cancelled || n - t0 < WATCH_MS) return;           // doch Start-Animation oder wieder weg
       var r = { at: Date.now(), kind: 'return', first: first, smooth: Math.max(first, smooth), janks: list2.length, worst: worst,
         list: list2.map(function (j) { return [j[0], j[1], cause(j[0], j[0] + j[1])]; }),
-        busy: tasks.reduce(function (a, t) { return a + t[1]; }, 0) };
+        busy: tasks.reduce(function (a, t) { return a + t[1]; }, 0), away: away };
       push(RKEY, r);
       writeLog(r);
     });
@@ -103,6 +108,7 @@
       kind: rec.kind,
       page: rec.page,
       boot: rec.boot,
+      update: rec.update,
       total: m.usable,
       anim: m.boot != null ? m.usable - m.boot : 0,
       frame: m.frame,
@@ -114,6 +120,13 @@
     writeLog(r);
   }
 
+  function dur(ms) {
+    var s = Math.round(ms / 1000);
+    if (s < 90) return s + ' s';
+    var m = Math.round(s / 60);
+    return m < 90 ? m + ' min' : (Math.round(m / 6) / 10).toFixed(1).replace('.', ',') + ' h';
+  }
+  function kills() { return list(KILLS); }
   function sec(ms) { return (Math.round(ms / 100) / 10).toFixed(1).replace('.', ',') + ' s'; }
 
   function line(r) {
@@ -121,11 +134,11 @@
     if (r.kind === 'return') {
       return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
         ' return erstesBild=' + r.first + 'ms fluessigAb=' + r.smooth + 'ms ruckler=' + r.janks + ' schlimmster=' + r.worst + 'ms' +
-        (r.busy != null ? ' lumenRechnet=' + r.busy + 'ms' : '') +
+        (r.busy != null ? ' lumenRechnet=' + r.busy + 'ms' : '') + (r.away != null ? ' weg=' + Math.round(r.away / 1000) + 's' : '') +
         (r.list && r.list.length ? ' [' + r.list.map(function (j) { return j[0] + '+' + j[1] + (j[2] ? ':' + j[2] : ''); }).join(' ') + ']' : '');
     }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
-      ' ' + (r.kind === 'cold' ? (r.boot === true ? 'kaltstart' : r.boot === false ? 'lumen-neustart' : 'lumen-start') : r.kind) +
+      ' ' + (r.kind === 'cold' ? (r.boot === true ? 'kaltstart' : r.boot === false ? (r.update ? 'lumen-update' : 'lumen-beendet') : 'lumen-start') : r.kind) +
       ' bedienbar=' + r.total + 'ms animation=' + r.anim + 'ms' +
       (r.frame != null ? ' erstesBild=' + r.frame + 'ms' : '') +
       (r.sys != null ? ' systemVorher=' + r.sys + 'ms' : '') +
@@ -135,7 +148,7 @@
   function describeReturn() {
     var r = list(RKEY)[0];
     if (!r) return '';
-    var t = 'Letzte Rückkehr aus einer App: erstes Bild nach ' + sec(r.first) + ', ';
+    var t = 'Letzte Rückkehr aus einer App' + (r.away != null ? ' (nach ' + dur(r.away) + ' in der App)' : '') + ': erstes Bild nach ' + sec(r.first) + ', ';
     if (!r.janks) return t + 'ohne Ruckler.';
     t += 'flüssig nach ' + sec(r.smooth) + ', ' + r.janks + ' Ruckler';
     if (r.list && r.list.length) {
@@ -157,7 +170,12 @@
       if (parts === '()') parts = '';
       var lum = 'Lumen bedienbar nach ' + sec(r.total) + (parts ? ' ' + parts : '');
       if (r.boot === true) return 'Letzter Kaltstart des Fernsehers: ' + (r.sys != null ? 'webOS brauchte ' + sec(r.sys) + ', dann ' : '') + lum + '.';
-      if (r.boot === false) return 'Letzter Neustart von Lumen (der Fernseher lief schon, z. B. nach einem Update oder weil webOS Lumen im Hintergrund beendet hatte): ' + lum + '.';
+      if (r.boot === false && r.update) return 'Letzter Neustart von Lumen (nach dem Update auf ' + L.VERSION + '): ' + lum + '.';
+      if (r.boot === false) {
+        var k = kills();
+        return 'Letzter Neustart von Lumen: webOS hatte Lumen im Hintergrund beendet (seit dem letzten Kaltstart ' +
+          k.length + '×, zuletzt vor ' + dur(Date.now() - (k[0] || Date.now())) + '). ' + lum + '.';
+      }
       return 'Letzter Start von Lumen: ' + lum + '.';
     }
     return 'Letzter Start: bedienbar nach ' + sec(r.total) + '.';
@@ -171,10 +189,16 @@
     // Kommt sie erst nach „bedienbar“ (Animation aus), wird der gespeicherte Eintrag ergänzt.
     coldInfo: function (fresh, uptimeSec) {
       var sysMs = isNaN(uptimeSec) ? null : Math.max(0, Math.round(uptimeSec * 1000 - now()));
-      if (rec && rec.kind === 'cold') { rec.boot = fresh; if (fresh && sysMs != null) rec.sys = sysMs; return; }
+      // Beenden durch webOS zählen (seit dem letzten Kaltstart)
+      try {
+        if (fresh) localStorage.setItem(KILLS, '[]');
+        else if (!afterUpdate) push(KILLS, Date.now());
+      } catch (e) { /* ignorieren */ }
+      if (rec && rec.kind === 'cold') { rec.boot = fresh; rec.update = afterUpdate; if (fresh && sysMs != null) rec.sys = sysMs; return; }
       var a = list(KEY);
       if (!a[0] || a[0].page !== PAGE || a[0].kind !== 'cold') return;
       a[0].boot = fresh;
+      a[0].update = afterUpdate;
       if (fresh && sysMs != null) a[0].sys = sysMs;
       try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* ignorieren */ }
     },

@@ -1,5 +1,16 @@
 # Änderungen
 
+## 2026-11-20 – Lumen 1.8.3: Messung trennt Rückkehr, Update und Beenden durch webOS
+
+Messwerte vom Testgerät (1.8.2): „Rückkehr: erstes Bild nach 1,7 s“ – genau so lange wie das erste
+Bild beim Neustart von Lumen. Lumen war nach dem Update unsichtbar gestartet und dann gezeigt worden;
+das wurde fälschlich als Rückkehr aus einer App gezählt.
+
+- Als Rückkehr zählt nur noch, wenn Lumen vorher sichtbar war und dann in den Hintergrund ging. Dazu
+  steht, wie lange man in der App war.
+- Ein Neustart von Lumen wird eingeordnet: nach einem Update oder weil webOS Lumen im Hintergrund
+  beendet hatte – Letzteres wird seit dem letzten Kaltstart gezählt.
+
 ## 2026-11-20 – Lumen 1.8.2: halb so viel Neuzeichnen nach der Rückkehr
 
 Messwerte vom Testgerät (1.8.1): Rückkehr „flüssig nach 1,6 s, 2 Ruckler: bei 0,0 s 1226 ms, bei

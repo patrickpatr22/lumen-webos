@@ -269,7 +269,13 @@
     bringToFront();
     closeLayers();
     applyLaunchParams(launchParams(), returning);
-    if (returning) { S.away = true; S.returnAt = Date.now(); if (L.timing) L.timing.watchReturn(); wake(); }
+    if (returning) {
+      S.away = true;
+      S.returnAt = Date.now();
+      // nur echte Rückkehr messen: Lumen war schon einmal sichtbar und ist dann in den Hintergrund
+      if (L.timing && S.hiddenAt) L.timing.watchReturn(Date.now() - S.hiddenAt);
+      wake();
+    }
     else bumpIdle();                              // war schon zu sehen: nur die Auswahl springt
   }
 
@@ -280,6 +286,7 @@
       clearTimeout(wakeTimer);
       clearTimeout(laterTimer);
       S.away = true;
+      S.hiddenAt = Date.now();
       L.anim.markHidden();
       L.anim.uncover();
       clearTimeout(greetTimer);
@@ -292,7 +299,8 @@
     // Hintergrund frei). Das kurze Anhalten der Dauer-Animationen (1.8.0/1.8.1) hat nichts
     // gebracht – das Wiederanlaufen kostete auf dem Fernseher selbst einen Ruckler (352 ms).
     S.returnAt = Date.now();
-    if (L.timing) L.timing.watchReturn();
+    // Startet Lumen unsichtbar und wird dann gezeigt (frischer Start), ist das keine Rückkehr
+    if (L.timing && S.hiddenAt) L.timing.watchReturn(Date.now() - S.hiddenAt);
     // Kurz warten: kommt gleich ein webOSRelaunch (Home/Source), übernimmt der
     clearTimeout(wakeTimer);
     wakeTimer = setTimeout(wake, 150);

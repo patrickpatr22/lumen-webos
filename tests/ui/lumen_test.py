@@ -59,6 +59,8 @@ def check(n, c, extra=''):
     print(("OK   " if c else "FAIL ") + n + (('  → ' + str(extra)[:700]) if (extra != '' and not c) else ''))
     if not c: fails.append(n)
 
+import re as _re
+LUMEN_VERSION = _re.search(r"L\.VERSION = '([^']+)'", open(os.path.join(os.environ.get('LUMEN_SRC', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'lumen')), 'js', 'core.js')).read()).group(1)
 BOOT_TOTAL = 2200   # kurz: Intro 0,8 s + Flug 0,56 s + Reserve (lang wäre 3,5 s + 1 s)
 
 async def main():
@@ -270,8 +272,8 @@ async def main():
         rt = await pg.evaluate("Lumen.timing.returns()[0] || null")
         check("nach gut 3 s (im Leerlauf): Eingänge abgeglichen, App-Liste und Vorschaubilder nicht", a1 > a0 and n1 == n0 and l1 == l0, (a0, a1, n0, n1, l0, l1))
         dr = await pg.evaluate("Lumen.timing.describeReturn()")
-        check("Rückkehr gemessen: erstes Bild, Ruckler mit Zeitpunkt und Ursache", rt and rt['kind'] == 'return' and rt['first'] is not None
-              and isinstance(rt.get('list'), list) and 'erstes Bild nach' in dr, (rt, dr))
+        check("Rückkehr gemessen: erstes Bild, Ruckler mit Zeitpunkt und Ursache, Zeit in der App", rt and rt['kind'] == 'return' and rt['first'] is not None
+              and isinstance(rt.get('list'), list) and 'erstes Bild nach' in dr and rt.get('away') is not None and 'in der App' in dr, (rt, dr))
         check("keine Seitenfehler (1p)", not errs, errs)
         await ctx.close()
 
@@ -286,6 +288,20 @@ async def main():
         await pg.evaluate("Lumen.ui.openSettings('anim')"); await pg.wait_for_timeout(400)
         rows = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note, .set-head')].map(n => n.textContent.trim())")
         check("Animation aus: keine „Länge“, Messwerte in eigenem Abschnitt", not any(r.startswith('Länge') for r in rows) and 'Messung' in ' '.join(rows), rows)
+        await ctx.close()
+        # Lumen lief schon, Version unverändert → webOS hat Lumen beendet (wird gezählt)
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}}, boot_id='"boot-K"', local={'lumen.bootid': 'boot-K', 'lumen.ver': LUMEN_VERSION})
+        await pg.wait_for_timeout(2500)
+        txt = await pg.evaluate("Lumen.timing.describe()")
+        check("… Neustart ohne Update: von webOS beendet, gezählt", 'webOS hatte Lumen im Hintergrund beendet' in txt and '1×' in txt, txt)
+        await ctx.close()
+        # Lumen startet unsichtbar und wird dann gezeigt: keine „Rückkehr“
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}}, boot_id='"boot-H2"', local={'lumen.bootid': 'boot-H2'}, extra="window.__hidden = true;")
+        await pg.wait_for_timeout(800)
+        await pg.evaluate("window.__hidden = false; document.dispatchEvent(new Event('visibilitychange'))")
+        await pg.wait_for_timeout(3400)
+        rr = await pg.evaluate("Lumen.timing.returns().length")
+        check("unsichtbar gestartet, dann gezeigt: zählt nicht als Rückkehr aus einer App", rr == 0, rr)
         await ctx.close()
         ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}}, boot_id='"boot-F"', local={'lumen.bootid': 'boot-alt'})
         await pg.wait_for_timeout(2500)
