@@ -286,10 +286,10 @@
   // ------------------------------------------------------------------
   function ids(list) { return (list || []).map(function (x) { return x.kind + ':' + x.id; }).join(','); }
   var refreshing = null;
-  function refresh(announce, force) {
+  function refresh(announce, force, appsMaxAge) {
     if (refreshing) return refreshing;
     var keep = L.home.currentItem(), keepRow = S.focus.row;
-    var wantApps = force || S.iconsStale || !S.lastAppsAt || Date.now() - S.lastAppsAt > 60000;
+    var wantApps = force || S.iconsStale || !S.lastAppsAt || Date.now() - S.lastAppsAt > (appsMaxAge || 60000);
     refreshing = Promise.all([wantApps ? loadApps() : Promise.resolve(null), loadInputStatus()])
       .then(function (res) {
         var changed = false, firstLoad = !S.loaded, appsChanged = false;
@@ -309,6 +309,7 @@
             // Nur der Verbunden-Status hat sich geändert (z. B. Konsole ausgeschaltet): die Punkte
             // an den Eingängen anpassen statt alle Kacheln neu zu bauen (das ruckelte sichtbar)
           } else {
+            if (L.timing) L.timing.note('Neuaufbau');
             L.home.renderRows();
             if (firstLoad && !S.userMoved) S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };
             else if (keep) L.home.focusById(keepRow, keep.id);

@@ -1,5 +1,20 @@
 # Änderungen
 
+## 2026-11-20 – Lumen 1.8.1: Abgleich nach der Rückkehr im Leerlauf, genauere Messung
+
+Erste Messwerte vom Testgerät: Rückkehr aus einer App „flüssig nach 2,8 s (3 Ruckler)“, der letzte
+Ruckler fiel genau auf Lumens eigenen Abgleich 2,5 s nach der Rückkehr. Die 72-h-Grenze für den
+webOS-Neustart greift (qbd meldet 4320 min).
+
+- Der Abgleich nach der Rückkehr kommt erst nach 3,2 s und im Leerlauf (requestIdleCallback). Die
+  App-Liste wird dabei höchstens alle 10 Minuten geladen, sonst nur der Eingangsstatus.
+- Die Messung der Rückkehr läuft 3 s und nennt jeden Ruckler mit Zeitpunkt, Dauer und dem, was
+  Lumen kurz davor angestoßen hat (Gruß, neues Vorschaubild, Abgleich, Neuaufbau …).
+- Ein Start von Lumen wird eingeordnet: Kaltstart des Fernsehers (mit webOS-Zeit) oder nur Lumen neu
+  gestartet – auch wenn die Start-Animation aus ist.
+- Anpassen → Animationen: Messwerte in einem eigenen Abschnitt „Messung“, „Länge“ nur bei
+  eingeschalteter Start-Animation. Der Gruß ist vom Rest der Seite entkoppelt (`contain`).
+
 ## 2026-11-20 – Lumen 1.8.0, Leiste 1.2.4, tvclean Update 9: flüssiger und schneller
 
 ### Lumen 1.8.0

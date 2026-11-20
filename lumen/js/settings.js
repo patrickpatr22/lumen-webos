@@ -110,10 +110,13 @@
       { t: 'note', label: 'Links/Rechts ändert das Tempo. 100 % = wie Lumen 1.4, kleiner = langsamer und ruhiger.' },
       { t: 'head', label: 'Abläufe' },
       { t: 'select', label: 'Start-Animation', opts: [['power', 'Nach dem Einschalten'], ['always', 'Bei jedem Start'], ['off', 'Aus']],
-        get: get('boot'), set: set('boot') },
-      { t: 'select', label: 'Länge', opts: [['blitz', 'Blitz – ca. 0,8 s (am schnellsten)'], ['short', 'Kurz – ca. 1,4 s'], ['long', 'Lang – ca. 4,5 s (die ganze Show)']],
-        get: get('bootStyle'), set: set('bootStyle') },
-      { t: 'note', label: L.timing ? [L.timing.describe(), L.timing.describeReturn(), L.sysinfo ? L.sysinfo.text() : ''].filter(Boolean).join(' ') : '' },
+        get: get('boot'), set: function (v) { a.boot = v; L.anim.apply(); if (L.ui && L.ui.refreshOpen) L.ui.refreshOpen(); } }
+    );
+    if (a.boot !== 'off') {
+      rows.push({ t: 'select', label: 'Länge', opts: [['blitz', 'Blitz – ca. 0,8 s (am schnellsten)'], ['short', 'Kurz – ca. 1,4 s'], ['long', 'Lang – ca. 4,5 s (die ganze Show)']],
+        get: get('bootStyle'), set: set('bootStyle') });
+    }
+    rows.push(
       { t: 'select', label: 'Rückkehr mit Home', opts: [['none', 'Sofort da (empfohlen)'], ['soft', 'Sanft'], ['structured', 'Strukturiert aufbauen'], ['stagger', 'Gestaffelt aufbauen']],
         get: get('build'), set: function (v) { a.build = v; L.anim.apply(); } },
       { t: 'select', label: 'Vorschau-Wechsel', opts: [['fly', 'Einfliegen & Drehen'], ['rise', 'Aufsteigen'], ['tilt', 'Kippen'], ['fade', 'Überblenden'], ['off', 'Aus']],
@@ -127,6 +130,15 @@
       { t: 'toggle', label: 'Vorschau atmet', get: get('breathe'), set: set('breathe') },
       { t: 'toggle', label: 'Magic-Remote-Effekt', get: get('pointer'), set: set('pointer') },
       { t: 'toggle', label: 'Hintergrund bewegt sich', get: get('ambient'), set: set('ambient') },
+      { t: 'head', label: 'Messung' }
+    );
+    // je Messung eine eigene Zeile (Start, Rückkehr aus einer App, webOS-Laufzeit)
+    if (L.timing) {
+      [L.timing.describe(), L.timing.describeReturn(), L.sysinfo ? L.sysinfo.text() : ''].forEach(function (t) {
+        if (t) rows.push({ t: 'note', label: t });
+      });
+    }
+    rows.push(
       { t: 'head', label: 'Ausprobieren' },
       { t: 'action', label: 'Start-Animation ansehen', run: function () { closeSettings(); L.main.replayBoot(); } },
       { t: 'action', label: 'Vorschau-Wechsel ansehen', run: function () { closeSettings(); setTimeout(L.home.replayArt, 250); } },

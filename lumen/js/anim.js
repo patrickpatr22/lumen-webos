@@ -180,20 +180,29 @@
     });
   }
 
+  // Ist der Fernseher seit dem letzten Start von Lumen neu gestartet? (einmal pro Seitenstart)
+  var bootCheck = null;
+  function readBoot() {
+    if (bootCheck) return bootCheck;
+    if (!Luna.available()) return Promise.reject(new Error('kein Luna'));
+    bootCheck = Luna.exec('cat /proc/sys/kernel/random/boot_id; cat /proc/uptime').then(function (out) {
+      var lines = String(out || '').trim().split('\n'), id = (lines[0] || '').trim(), old = null;
+      try { old = localStorage.getItem(BOOT_KEY); if (id) localStorage.setItem(BOOT_KEY, id); } catch (e) { /* ignorieren */ }
+      var fresh = !(id && id === old);
+      if (L.timing) L.timing.coldInfo(fresh, parseFloat(lines[1]));
+      return fresh;
+    });
+    return bootCheck;
+  }
+
   function decide(cold) {
     var a = L.prefs.anim;
     if (!on() || a.boot === 'off') { woke(); return Promise.resolve('build'); }
     if (!cold) return Promise.resolve(woke() ? 'boot' : 'build');
     if (a.boot === 'always') return Promise.resolve('boot');
     if (!Luna.available()) return Promise.resolve('boot');
-    return withTimeout(Luna.exec('cat /proc/sys/kernel/random/boot_id; cat /proc/uptime'), 300)
-      .then(function (out) {
-        var lines = String(out || '').trim().split('\n'), id = (lines[0] || '').trim(), old = null;
-        var up = parseFloat(lines[1]);
-        if (L.timing && !isNaN(up)) L.timing.uptime(up);
-        try { old = localStorage.getItem(BOOT_KEY); localStorage.setItem(BOOT_KEY, id); } catch (e) { /* ignorieren */ }
-        return id && id === old ? 'build' : 'boot';
-      })
+    return withTimeout(readBoot(), 300)
+      .then(function (fresh) { return fresh ? 'boot' : 'build'; })
       .catch(function () { return 'boot'; });
   }
 
@@ -264,7 +273,7 @@
 
   L.anim = {
     apply: apply, build: build, playBoot: playBoot, skip: skip, hideCover: hideCover, exit: exit,
-    decide: decide, markHidden: markHidden, watchWake: watchWake, watchPower: watchPower, uncover: uncover,
+    decide: decide, probeBoot: function () { if (Luna.available()) readBoot().catch(function () {}); }, markHidden: markHidden, watchWake: watchWake, watchPower: watchPower, uncover: uncover,
     playing: function () { return B.playing; },
     covered: function () { return !!B.covered; },
     styleOf: function () { var s = L.prefs.anim.bootStyle; return s === 'long' || s === 'blitz' ? s : 'short'; }

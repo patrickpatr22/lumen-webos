@@ -1,6 +1,6 @@
 # Kompatibilität
 
-**Stand:** November 2026, Lumen 1.8.0 · Lumen Leiste 1.2.4 · tvclean Update 9 · Installer 1.0
+**Stand:** November 2026, Lumen 1.8.1 · Lumen Leiste 1.2.4 · tvclean Update 9 · Installer 1.0
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -72,7 +72,7 @@ blendet die Leiste die Funktion aus oder fällt auf die TV-Einstellungen zurück
 | Audioausgabe | `com.webos.service.apiadapter/audio/changeSoundOutput`, sonst `sound/soundOutput` | ✅ webOS 25 |
 | Bildschirm aus | `com.webos.service.tvpower/power/turnOffScreen` | ✅ webOS 25 |
 | Ein/Aus sofort erkennen (Start-Animation, schwarz abdecken) | `com.webos.service.tvpower/power/getPowerState` (Abo) – ohne Antwort erkennt Lumen das Aufwachen weiter an der Uhr | ⚠️ neu in 1.8, auf dem Testgerät noch nicht bestätigt |
-| Weniger Kaltstarts (`REFRESH_HOURS`) | `com.webos.service.qbd/setResetTime` – laut Messungen des Homebrew-Projekts Glasshouse auf webOS 10.3.1 (G4/C4); gilt bis zum nächsten Neustart | ⚠️ neu in Update 9, auf dem Testgerät noch nicht bestätigt |
+| Weniger Kaltstarts (`REFRESH_HOURS`) | `com.webos.service.qbd/setResetTime` – laut Messungen des Homebrew-Projekts Glasshouse auf webOS 10.3.1 (G4/C4); gilt bis zum nächsten Neustart | ✅ webOS 25 (qbd meldet nach dem Setzen 4320 min) |
 | App-Liste mit wenigen Feldern | `com.webos.applicationManager/listApps` mit `properties` – kennt das webOS das nicht, fragt Lumen ohne | ⚠️ neu in 1.8 |
 | Schlummerfunktion | App `com.webos.app.tvhotkey` (`activateType: sleep`) | ✅ webOS 25 |
 | Multi View, KI-Taste | Apps `com.webos.app.multiview`, `com.webos.app.aiconcierge` – erscheinen nur, wenn vorhanden | ✅ webOS 25 |

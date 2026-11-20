@@ -177,7 +177,10 @@
       if (!(returning && L.prefs.homeFocus !== 'first' && before)) L.home.goFirst(0);
     }
     var cur = L.home.currentItem();
-    if (p.shot && cur && cur.id === p.shot) L.home.updateArt(cur, true, false, true);   // neues Bild weich überblenden
+    if (p.shot && cur && cur.id === p.shot) {
+      if (L.timing) L.timing.note('neues Vorschaubild');
+      L.home.updateArt(cur, true, false, true);   // neues Bild weich überblenden
+    }
   }
 
   // Bei einem erneuten Start (Home-Taste, App-Symbol) sicher in den Vordergrund kommen.
@@ -200,7 +203,7 @@
     // Neuer Gruß erst, wenn sich alles gesetzt hat: das Tippen ändert sonst genau in den
     // ersten Momenten nach der Rückkehr laufend Text, während der Fernseher noch alles neu zeichnet
     clearTimeout(greetTimer);
-    greetTimer = setTimeout(function () { if (!document.hidden) L.greet.next(); }, 700);
+    greetTimer = setTimeout(function () { if (!document.hidden) { if (L.timing) L.timing.note('Gruß'); L.greet.next(); } }, 700);
     if (deferred) { var d = deferred; deferred = null; setTimeout(d, 1200); }
   }
   var greetTimer = null;
@@ -213,19 +216,29 @@
   // Eingangsstatus (und höchstens einmal pro Minute die App-Liste). Den Bestand an Vorschaubildern
   // braucht es nur selten neu – neue Bildschirmfotos bringt go-home direkt mit, Änderungen im
   // Web-Backend meldet backend.watch.
+  // Erst nach 3,2 s und wenn nichts anderes ansteht (requestIdleCallback): auf dem Fernseher
+  // blockierte der Abgleich sonst genau dann, wenn man nach der Rückkehr gleich weiterbedient.
+  // Die App-Liste höchstens alle 10 Minuten – sie ändert sich praktisch nur durch Installieren.
   var lastSync = 0;
+  function whenIdle(fn) {
+    if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 2000 });
+    else setTimeout(fn, 0);
+  }
   function later() {
     clearTimeout(laterTimer);
     laterTimer = setTimeout(function () {
-      if (document.hidden) return;
-      L.data.refresh(false);
-      if (Date.now() - lastSync < 300000) return;
-      lastSync = Date.now();
-      L.preview.sync().then(function () {
-        var it = L.home.currentItem();
-        if (it) L.home.updateArt(it, false, false, true);
+      whenIdle(function () {
+        if (document.hidden) return;
+        if (L.timing) L.timing.note('Abgleich');
+        L.data.refresh(false, false, 600000);
+        if (Date.now() - lastSync < 300000) return;
+        lastSync = Date.now();
+        L.preview.sync().then(function () {
+          var it = L.home.currentItem();
+          if (it) L.home.updateArt(it, false, false, true);
+        });
       });
-    }, 2500);
+    }, 3200);
   }
 
   // Lumen kommt aus dem Hintergrund zurück: nach dem Einschalten Start-Animation,
@@ -282,7 +295,10 @@
     document.body.classList.add('settling');
     if (L.timing) L.timing.watchReturn();
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(function () { document.body.classList.remove('settling'); }, 1200);
+    settleTimer = setTimeout(function () {
+      if (L.timing) L.timing.note('Animationen laufen wieder');
+      document.body.classList.remove('settling');
+    }, 1200);
     // Kurz warten: kommt gleich ein webOSRelaunch (Home/Source), übernimmt der
     clearTimeout(wakeTimer);
     wakeTimer = setTimeout(wake, 150);
@@ -362,6 +378,7 @@
     L.anim.watchPower(onPowerOn);
     deferred = function () {
       lastSync = Date.now();
+      L.anim.probeBoot();          // für die Messung: Fernseher frisch gestartet oder nur Lumen? (Animation aus)
       if (!early) L.data.refresh(false);
       L.preview.syncAutoshot();
       L.bar.sync(false);

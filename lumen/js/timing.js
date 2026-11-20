@@ -5,7 +5,9 @@
  *   - Kaltstart: Laufzeit des Systems, als Lumen startete (/proc/uptime), dann Lumens eigene Zeit
  *     bis zum ersten Bild, bis zur Animation und bis bedienbar.
  *   - Aufwachen aus dem Standby: wie schnell Lumen es bemerkt hat (höchstens), dann bis bedienbar.
- *   - Rückkehr aus einer App: erstes Bild, ab wann es flüssig läuft, Zahl der Ruckler (> 50 ms).
+ *   - Rückkehr aus einer App: erstes Bild, ab wann es flüssig läuft, jeder Ruckler (> 50 ms) mit
+ *     Zeitpunkt, Dauer und dem, was Lumen gerade getan hat (note()) – damit sich Ruckler zuordnen lassen.
+ *   - Start von Lumen: ob der Fernseher dabei frisch gestartet ist (boot_id) oder nur Lumen.
  * Anzeige unter Anpassen → Animationen, Protokoll in /var/lib/webosbrew/lumen/start.log.
  */
 (function (L) {
@@ -13,8 +15,9 @@
   var KEY = 'lumen.times', RKEY = 'lumen.returns';
   function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
 
-  // Kaltstart: Seitenstart ist performance.now() = 0
-  var rec = { kind: 'cold', t0: 0, marks: {} };
+  // Start von Lumen: Seitenstart ist performance.now() = 0
+  var PAGE = Math.random().toString(36).slice(2, 8);
+  var rec = { kind: 'cold', t0: 0, marks: {}, page: PAGE };
 
   function list(k) {
     try { var a = JSON.parse(localStorage.getItem(k || KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -35,22 +38,38 @@
   }
 
   // Rückkehr aus einer App: wie schnell kommt das erste Bild, ab wann läuft alles flüssig?
-  // Zählt 2,5 s lang die Bildabstände (requestAnimationFrame); über 50 ms = sichtbarer Ruckler.
-  var watching = false, cancelled = false;
+  // Zählt 3 s lang die Bildabstände (requestAnimationFrame); über 50 ms = Ruckler. Zu jedem
+  // Ruckler wird gemerkt, was Lumen kurz davor angestoßen hat (note): Vorschau, Gruß, Abgleich …
+  var WATCH_MS = 3000;
+  var watching = false, cancelled = false, w0 = 0, notes = [];
+  function note(label) {
+    if (watching) notes.push([Math.round(now() - w0), label]);
+  }
+  function cause(start, end) {
+    var hit = '';
+    notes.forEach(function (n) { if (n[0] <= end && n[0] >= start - 250) hit = n[1]; });
+    return hit;
+  }
   function watchReturn() {
     if (watching || !window.requestAnimationFrame) return;
     watching = true;
     cancelled = false;
-    var t0 = now(), last = t0, first = null, janks = 0, smooth = 0, worst = 0;
+    notes = [];
+    var t0 = w0 = now(), last = t0, first = null, list2 = [], smooth = 0, worst = 0;
     requestAnimationFrame(function f() {
       var n = now(), d = n - last;
       last = n;
       if (first === null) first = Math.round(n - t0);
-      else if (d > 50) { janks++; smooth = Math.round(n - t0); worst = Math.max(worst, Math.round(d)); }
-      if (n - t0 < 2500 && !document.hidden && !cancelled) { requestAnimationFrame(f); return; }
+      else if (d > 50) {
+        smooth = Math.round(n - t0);
+        worst = Math.max(worst, Math.round(d));
+        if (list2.length < 8) list2.push([Math.round(n - d - t0), Math.round(d)]);
+      }
+      if (n - t0 < WATCH_MS && !document.hidden && !cancelled) { requestAnimationFrame(f); return; }
       watching = false;
-      if (cancelled || n - t0 < 2500) return;           // doch Start-Animation oder wieder weg
-      var r = { at: Date.now(), kind: 'return', first: first, smooth: Math.max(first, smooth), janks: janks, worst: worst };
+      if (cancelled || n - t0 < WATCH_MS) return;           // doch Start-Animation oder wieder weg
+      var r = { at: Date.now(), kind: 'return', first: first, smooth: Math.max(first, smooth), janks: list2.length, worst: worst,
+        list: list2.map(function (j) { return [j[0], j[1], cause(j[0], j[0] + j[1])]; }) };
       push(RKEY, r);
       writeLog(r);
     });
@@ -66,6 +85,8 @@
     var m = rec.marks, r = {
       at: Date.now(),
       kind: rec.kind,
+      page: rec.page,
+      boot: rec.boot,
       total: m.usable,
       anim: m.boot != null ? m.usable - m.boot : 0,
       frame: m.frame,
@@ -83,10 +104,12 @@
     var d = new Date(r.at), p = function (n) { return (n < 10 ? '0' : '') + n; };
     if (r.kind === 'return') {
       return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
-        ' return erstesBild=' + r.first + 'ms fluessigAb=' + r.smooth + 'ms ruckler=' + r.janks + ' schlimmster=' + r.worst + 'ms';
+        ' return erstesBild=' + r.first + 'ms fluessigAb=' + r.smooth + 'ms ruckler=' + r.janks + ' schlimmster=' + r.worst + 'ms' +
+        (r.list && r.list.length ? ' [' + r.list.map(function (j) { return j[0] + '+' + j[1] + (j[2] ? ':' + j[2] : ''); }).join(' ') + ']' : '');
     }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
-      ' ' + r.kind + ' bedienbar=' + r.total + 'ms animation=' + r.anim + 'ms' +
+      ' ' + (r.kind === 'cold' ? (r.boot === true ? 'kaltstart' : r.boot === false ? 'lumen-neustart' : 'lumen-start') : r.kind) +
+      ' bedienbar=' + r.total + 'ms animation=' + r.anim + 'ms' +
       (r.frame != null ? ' erstesBild=' + r.frame + 'ms' : '') +
       (r.sys != null ? ' systemVorher=' + r.sys + 'ms' : '') +
       (r.detect != null ? ' erkanntNach<=' + r.detect + 'ms' : '');
@@ -95,8 +118,13 @@
   function describeReturn() {
     var r = list(RKEY)[0];
     if (!r) return '';
-    return 'Letzte Rückkehr aus einer App: flüssig nach ' + sec(r.smooth) +
-      (r.janks ? ' (' + r.janks + ' Ruckler)' : ' (ohne Ruckler)') + '.';
+    var t = 'Letzte Rückkehr aus einer App: erstes Bild nach ' + sec(r.first) + ', ';
+    if (!r.janks) return t + 'ohne Ruckler.';
+    t += 'flüssig nach ' + sec(r.smooth) + ', ' + r.janks + ' Ruckler';
+    if (r.list && r.list.length) {
+      t += ': ' + r.list.map(function (j) { return 'bei ' + sec(j[0]) + ' ' + j[1] + ' ms' + (j[2] ? ' (' + j[2] + ')' : ''); }).join(', ');
+    }
+    return t + '.';
   }
 
   // Lesbare Zusammenfassung des letzten Starts für die Einstellungen
@@ -108,8 +136,12 @@
         sec(r.detect || 0) + ', Animation ' + sec(r.anim) + ').';
     }
     if (r.kind === 'cold') {
-      return 'Letzter Kaltstart: ' + (r.sys != null ? 'webOS brauchte ' + sec(r.sys) + ', dann ' : '') +
-        'Lumen bedienbar nach ' + sec(r.total) + ' (' + (r.frame != null ? 'erstes Bild ' + sec(r.frame) + ', ' : '') + 'Animation ' + sec(r.anim) + ').';
+      var parts = '(' + (r.frame != null ? 'erstes Bild ' + sec(r.frame) + (r.anim ? ', ' : '') : '') + (r.anim ? 'Animation ' + sec(r.anim) : '') + ')';
+      if (parts === '()') parts = '';
+      var lum = 'Lumen bedienbar nach ' + sec(r.total) + (parts ? ' ' + parts : '');
+      if (r.boot === true) return 'Letzter Kaltstart des Fernsehers: ' + (r.sys != null ? 'webOS brauchte ' + sec(r.sys) + ', dann ' : '') + lum + '.';
+      if (r.boot === false) return 'Letzter Neustart von Lumen (der Fernseher lief schon, z. B. nach einem Update oder weil webOS Lumen im Hintergrund beendet hatte): ' + lum + '.';
+      return 'Letzter Start von Lumen: ' + lum + '.';
     }
     return 'Letzter Start: bedienbar nach ' + sec(r.total) + '.';
   }
@@ -118,6 +150,18 @@
     mark: mark,
     // System lief schon so lange, bevor Lumens Seite zu laden begann
     uptime: function (s) { if (rec && rec.kind === 'cold') rec.sys = Math.max(0, Math.round(s * 1000 - now())); },
+    // Ergebnis der boot_id-Prüfung: frisch gestartet (true) oder nur Lumen neu (false).
+    // Kommt sie erst nach „bedienbar“ (Animation aus), wird der gespeicherte Eintrag ergänzt.
+    coldInfo: function (fresh, uptimeSec) {
+      var sysMs = isNaN(uptimeSec) ? null : Math.max(0, Math.round(uptimeSec * 1000 - now()));
+      if (rec && rec.kind === 'cold') { rec.boot = fresh; if (fresh && sysMs != null) rec.sys = sysMs; return; }
+      var a = list(KEY);
+      if (!a[0] || a[0].page !== PAGE || a[0].kind !== 'cold') return;
+      a[0].boot = fresh;
+      if (fresh && sysMs != null) a[0].sys = sysMs;
+      try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* ignorieren */ }
+    },
+    note: note,
     // Aufwachen erkannt; seit dem Aufwachen sind höchstens sinceMs vergangen
     wake: function (sinceMs) {
       sinceMs = Math.max(0, Math.min(sinceMs || 0, 10000));
