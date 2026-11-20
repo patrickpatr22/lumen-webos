@@ -8,7 +8,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
-TVCLEAN_N="${TVCLEAN_N:-9}"
+TVCLEAN_N="${TVCLEAN_N:-10}"
 rm -rf "$DIST"; mkdir -p "$DIST"
 TMP=$(mktemp -d)
 

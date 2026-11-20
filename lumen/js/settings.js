@@ -58,6 +58,11 @@
       { t: 'select', label: 'Bildschirmschoner',
         opts: [[0, 'Aus'], [3, 'nach 3 Minuten'], [5, 'nach 5 Minuten'], [10, 'nach 10 Minuten'], [15, 'nach 15 Minuten'], [30, 'nach 30 Minuten']],
         get: function () { return p.saverMin; }, set: function (v) { p.saverMin = +v; L.main.bumpIdle(); } },
+      { t: 'head', label: 'System' },
+      { t: 'toggle', label: 'Lumen als Startseite von webOS',
+        get: function () { return L.system.home.state() === 'on'; },
+        set: function (v) { L.system.home.set(v); } },
+      { t: 'note', label: (L.system.home.load(), L.system.home.text()) },
       { t: 'head', label: 'Über Lumen' },
       { t: 'info', label: 'Version', value: L.VERSION },
       { t: 'info', label: 'Fernseher', value: tvIp },
@@ -737,6 +742,7 @@
       } });
     }
     entries.push({ label: 'Ausblenden', run: function () { hideApp(app); } });
+    if (app.removable !== false) entries.push({ label: 'Deinstallieren …', run: function () { confirmUninstall(app); } });
     entries.push({ label: 'Fertig' });
     var f = focusLabel ? entries.findIndex(function (e) { return e.label === focusLabel; }) : 0;
     openSheet(app.title, 'Kachel anpassen', entries, Math.max(0, f));
@@ -752,6 +758,22 @@
     save();
     L.home.rerender(app.id);
     openAppMenu(app, dir < 0 ? 'Nach links verschieben' : 'Nach rechts verschieben');
+  }
+
+  // Deinstallieren – mit Rückfrage, die Auswahl steht zuerst auf „Abbrechen“
+  function confirmUninstall(app) {
+    openSheet('„' + app.title + '“ deinstallieren?',
+      'Die App wird vom Fernseher entfernt. Zurück bekommst du sie über den LG Content Store oder den Homebrew Channel.', [
+        { label: 'Abbrechen' },
+        { label: 'Deinstallieren', danger: true, run: function () {
+          L.toast('„' + app.title + '“ wird deinstalliert …');
+          L.system.uninstall(app).then(function (gone) {
+            if (!gone) { L.toast('„' + app.title + '“ ließ sich nicht deinstallieren – webOS hat abgelehnt'); return; }
+            L.toast('„' + app.title + '“ deinstalliert');
+            L.data.refresh(false, true);
+          });
+        } }
+      ], 0);
   }
 
   function hideApp(app) {

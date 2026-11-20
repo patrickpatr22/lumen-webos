@@ -12,6 +12,7 @@
 #   remove      Apps aus REMOVE_APPS deinstallieren (oder: remove <id> ...)
 #   status      aktuellen Zustand anzeigen
 #   watch       30 s lang live zeigen, welche App im Vordergrund ist
+#   homeapp     on|off|status – Lumen als Startseite von webOS (bleibt im Speicher)
 #   log         die letzten Log-Einträge anzeigen
 #   uninstall   alles rückgängig machen
 # ---------------------------------------------------------------------------
@@ -30,8 +31,10 @@ TVC_SELF=$(cd "$(dirname "$0")" && pwd)
 . "$TVC_SELF/lib/homewatch.sh"
 # shellcheck source=lib/refresh.sh
 . "$TVC_SELF/lib/refresh.sh"
+# shellcheck source=lib/homeapp.sh
+. "$TVC_SELF/lib/homeapp.sh"
 
-TVC_BOOT_SCRIPTS="10-tvclean-hosts 20-tvclean-apps 30-tvclean-launcher 40-tvclean-homewatch 50-tvclean-refresh"
+TVC_BOOT_SCRIPTS="10-tvclean-hosts 20-tvclean-apps 30-tvclean-launcher 40-tvclean-homewatch 50-tvclean-refresh 60-tvclean-homeapp"
 HBC_DIR="$R/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel"
 
 usage() {
@@ -293,6 +296,7 @@ cmd_status() {
         if [ "$LAUNCHER_AS_INPUT" = 1 ]; then
             note "Launcher ist zusätzlich als TV-Eingang angemeldet (LAUNCHER_AS_INPUT=1)"
         fi
+        note "Startseite von webOS: $(homeapp_describe)"
     else
         note "kein LAUNCHER_ID gesetzt"
     fi
@@ -319,6 +323,25 @@ cmd_watch() {
     grep -E 'Home-Screen|Start von|Home-Wächter' "$TVC_LOG" 2>/dev/null | tail -n 5
 }
 
+cmd_homeapp() { # homeapp on|off|status
+    case ${1:-status} in
+        on)
+            homeapp_on; _ch_rc=$?
+            case $_ch_rc in
+                0) homeapp_conf 1; ok "Lumen ist jetzt die Startseite von webOS (bleibt im Speicher, wird vorgeladen)" ;;
+                3) bad "Auf diesem webOS nicht möglich: $(homeapp_describe)"; return 3 ;;
+                *) bad "Hat nicht geklappt (siehe: tvclean.sh log)"; return 1 ;;
+            esac
+            ;;
+        off)
+            if homeapp_off; then homeapp_conf 0; ok "LG-Startseite wiederhergestellt"
+            else bad "Hat nicht geklappt (siehe: tvclean.sh log)"; return 1; fi
+            ;;
+        status) homeapp_status ;;
+        *) echo "Aufruf: tvclean.sh homeapp on|off|status"; return 2 ;;
+    esac
+}
+
 cmd_uninstall() {
     _un_yes=0
     [ "${1:-}" = "-y" ] && _un_yes=1
@@ -333,6 +356,9 @@ cmd_uninstall() {
     load_conf
     for _un_s in $TVC_BOOT_SCRIPTS; do rm -f "$TVC_INITD/$_un_s"; done
     ok "Startskripte entfernt"
+    if [ -f "$TVC_HOMEAPP_BAK" ]; then
+        if homeapp_off; then ok "LG-Startseite wiederhergestellt"; else bad "LG-Startseite nicht wiederhergestellt (siehe: tvclean.sh log)"; fi
+    fi
     homewatch_stop && ok "Home-Wächter beendet"
     rm -f "$R/home/root/go-home" "$R/home/root/go-inputs" "$R/home/root/go-settings"
     remove_hosts && ok "Hosts-Sperre entfernt"
@@ -362,6 +388,7 @@ case $_cmd in
     remove)    cmd_remove "$@" ;;
     status)    cmd_status ;;
     watch)     load_conf; cmd_watch ;;
+    homeapp)   load_conf; cmd_homeapp "$@" ;;
     log)       tail -n "${1:-40}" "$TVC_LOG" 2>/dev/null || echo "Noch kein Log vorhanden." ;;
     uninstall) cmd_uninstall "$@" ;;
     help|-h|--help) usage ;;

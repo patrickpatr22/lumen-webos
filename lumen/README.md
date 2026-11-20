@@ -124,6 +124,7 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
 | `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
 | `js/anim.js` | Start-Animation, Aufbau, Neustart-/Standby-Erkennung |
+| `js/system.js` | Apps deinstallieren, Lumen als Startseite von webOS (über tvclean) |
 | `js/timing.js` | Start- und Rückkehrzeiten messen, nächster webOS-Neustart (Anzeige in den Einstellungen, `start.log`) |
 | `js/wled.js` | Zonen, Effekte, Sichern und Wiederherstellen |
 | `js/settings.js` | Einstellungen, Auswahllisten, Regler, Kontextmenüs, Texteingabe |
@@ -159,6 +160,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.9.0** – Apps deinstallieren (lange drücken → Deinstallieren …). Schalter „Lumen als Startseite von webOS“ (Anpassen → Allgemein → System, mit tvclean Update 10): webOS beendet Lumen dann nicht mehr im Hintergrund und lädt es beim Hochfahren vor. appinfo wie eine Startseite (supportQuickStart, ohne Splash).
 - **1.8.3** – Messung: Nur echte Rückkehr aus einer App zählt (mit Zeit in der App); Neustarts von Lumen werden nach „Update“ und „von webOS beendet“ getrennt und gezählt.
 - **1.8.2** – Weiche Schatten als fertige Bilder statt großer box-shadows (gleiches Aussehen, Neuzeichnen nach der Rückkehr aus einer App etwa halb so teuer). Kein Anhalten der Animationen nach der Rückkehr mehr, Hintergrundfarbe dann ohne Überblenden. Die Messung sagt pro Ruckler, ob Lumen gerechnet oder der Fernseher gezeichnet hat.
 - **1.8.1** – Abgleich nach der Rückkehr erst im Leerlauf (App-Liste höchstens alle 10 Minuten). Die Messung nennt jeden Ruckler mit Zeitpunkt, Dauer und Ursache und unterscheidet Kaltstart des Fernsehers und Neustart von Lumen.

@@ -1,5 +1,24 @@
 # Änderungen
 
+## 2026-11-21 – Lumen 1.9.0, tvclean Update 10: Lumen als Startseite von webOS, Apps deinstallieren
+
+### Lumen 1.9.0
+- **Apps deinstallieren:** Kachel lange drücken → „Deinstallieren …“ (mit Rückfrage, Auswahl steht auf
+  „Abbrechen“). Nutzt denselben Weg wie das LG-Menü; Apps, die webOS als nicht entfernbar meldet,
+  bietet Lumen gar nicht an.
+- **Schalter „Lumen als Startseite von webOS“** unter Anpassen → Allgemein → System (braucht tvclean
+  Update 10).
+- appinfo: `supportQuickStart`, `noSplashOnLaunch`, `spinnerOnLaunch: false` – wie eine Startseite.
+- Wird Lumen beim Hochfahren unsichtbar vorgeladen, kommt die Start-Animation erst beim ersten Zeigen.
+
+### tvclean Update 10
+- **`HOMEAPP` / `tvclean.sh homeapp on|off|status`:** Lumen tritt in der Speicherverwaltung von webOS
+  (`com.webos.memorymanager`: KeepOnLaunchEx, HomeGroup) und beim Vorladen
+  (`com.webos.service.preloadmanager`) an die Stelle der LG-Startseite. webOS beendet Lumen dann nicht
+  mehr, wenn eine andere App startet, und lädt es beim Hochfahren vor. Die Originalwerte werden
+  gesichert; `off` und `uninstall` schreiben sie zurück. Nach jedem Start prüft
+  `init.d/60-tvclean-homeapp`, ob es noch so eingestellt ist. Vorbild für die Schlüssel: AltHome.
+
 ## 2026-11-20 – Lumen 1.8.3: Messung trennt Rückkehr, Update und Beenden durch webOS
 
 Messwerte vom Testgerät (1.8.2): „Rückkehr: erstes Bild nach 1,7 s“ – genau so lange wie das erste

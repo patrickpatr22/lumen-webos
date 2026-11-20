@@ -16,7 +16,7 @@ window.PalmSystem = { launchParams: %PARAMS%, activate: function(){ window.__act
 window.PalmServiceBridge = function(){ this.onservicecallback = null; };
 window.PalmServiceBridge.prototype.call = function(uri, payload) {
   var self = this, res; window.__calls.push(uri + ' ' + payload);
-  if (uri.indexOf('listApps') >= 0) res = { returnValue: true, apps: window.__apps };
+  if (uri.indexOf('listApps') >= 0) res = { returnValue: true, apps: window.__apps.filter(function (a) { return (window.__removed || []).indexOf(a.id) < 0; }) };
   else if (uri.indexOf('getAllInputStatus') >= 0) res = { returnValue: true, devices: [
     { appId: 'com.webos.app.hdmi1', hdmiPlugIn: true }, { appId: 'com.webos.app.hdmi2', hdmiPlugIn: true },
     { appId: 'com.webos.app.hdmi3', hdmiPlugIn: window.__plug3 === true }, { appId: 'com.webos.app.hdmi4', hdmiPlugIn: false } ] };
@@ -28,6 +28,14 @@ window.PalmServiceBridge.prototype.call = function(uri, payload) {
     if (cmd.indexOf('boot_id') >= 0) out = window.__bootId + (cmd.indexOf('uptime') >= 0 ? '\n42.50 80.00' : '');
     else if (cmd.indexOf('stat -c %Y') >= 0) out = window.__listing;
     else if (cmd.indexOf('server.js') >= 0) out = 'started';
+    else if (cmd.indexOf('appInstallService/remove') >= 0) {
+      var rid = (/ID=([^\n]+)/.exec(cmd) || [])[1];
+      if (window.__noRemove) out = 'FAIL {"returnValue":false,"errorText":"not removable"}';
+      else { (window.__removed = window.__removed || []).push(rid); out = 'GONE'; }
+    }
+    else if (cmd.indexOf('homeapp on') >= 0) { window.__homeapp = window.__haUnsupported ? 'unsupported' : 'on'; out = 'state=' + window.__homeapp + ' keep=lumen'; }
+    else if (cmd.indexOf('homeapp off') >= 0) { window.__homeapp = 'off'; out = 'state=off keep=lg'; }
+    else if (cmd.indexOf('homeapp status') >= 0) out = 'state=' + (window.__homeapp || 'off') + ' keep=lg group=com.webos.app.home preload=lg:full backup=no';
     else if (cmd.indexOf('cat /proc/uptime; echo @@') >= 0) out = '93600.50 120000.00\n@@\n{"returnValue":true,"timeMin":4320}';
     else if (cmd.indexOf('getAppInfo') >= 0) out = window.__barInstalled ? '{"appInfo":{"folderPath":"/x"},"returnValue":true}' : '{"returnValue":false}';
     res = { returnValue: true, stdoutString: out };
@@ -349,6 +357,64 @@ async def main():
         check("Einstellungen: Startzeit, Laufzeit und nächster webOS-Neustart", 'bedienbar nach' in txt and 'webOS läuft seit 26 h' in txt and 'Nach weiteren 46 h' in txt, txt[-400:])
         check("Länge: Blitz / Kurz / Lang wählbar", 'Blitz' in txt, txt[:300])
         check("keine Seitenfehler (Blitz)", not errs, errs)
+        await ctx.close()
+
+        # ---------- 1s. System: Deinstallieren, Lumen als Startseite von webOS ----------
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("Lumen.ui.openAppMenu(Lumen.S.rows[0].items[0])"); await pg.wait_for_timeout(300)
+        labels = await pg.evaluate("[...document.querySelectorAll('#sheet .sheet-btn')].map(n => n.textContent.trim())")
+        check("App-Menü: „Deinstallieren …“ vorhanden", any('Deinstallieren' in l for l in labels), labels)
+        first = await pg.evaluate("Lumen.S.rows[0].items[0].id")
+        # Eintrag wählen → Rückfrage, Auswahl auf „Abbrechen“
+        idx = next(i for i, l in enumerate(labels) if 'Deinstallieren' in l)
+        for _ in range(idx): await pg.keyboard.press('ArrowDown')
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        sh = await pg.evaluate("({title: document.querySelector('#sheet .sheet-title').textContent, items: [...document.querySelectorAll('#sheet .sheet-btn')].map(n => n.textContent.trim()), mode: Lumen.S.mode})")
+        check("Rückfrage vor dem Deinstallieren, „Abbrechen“ steht zuerst", 'deinstallieren?' in sh['title'] and sh['items'][:2] == ['Abbrechen', 'Deinstallieren'], sh)
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ex = await pg.evaluate("window.__execs.filter(c => c.indexOf('appInstallService') >= 0).length")
+        check("Abbrechen: nichts deinstalliert", ex == 0, ex)
+        await pg.evaluate("Lumen.ui.openAppMenu(Lumen.S.rows[0].items[0])"); await pg.wait_for_timeout(300)
+        for _ in range(idx): await pg.keyboard.press('ArrowDown')
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1500)
+        ex = await pg.evaluate("window.__execs.filter(c => c.indexOf('appInstallService/remove') >= 0)")
+        ids = await pg.evaluate("Lumen.S.rows[0].items.map(a => a.id)")
+        check("Deinstallieren: webOS-Aufruf mit der App-ID, App verschwindet aus Lumen", ex and ('ID=' + first) in ex[0] and first not in ids, (ex[:1], ids[:3]))
+        await pg.evaluate("window.__noRemove = true; Lumen.ui.openAppMenu(Lumen.S.rows[0].items[0])"); await pg.wait_for_timeout(300)
+        for _ in range(idx): await pg.keyboard.press('ArrowDown')
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(800)
+        toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
+        check("webOS lehnt ab: verständliche Meldung", 'nicht deinstallieren' in toast, toast)
+        # Startseite von webOS
+        await pg.evaluate("Lumen.ui.openSettings('general')"); await pg.wait_for_timeout(600)
+        txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note, .set-head')].map(n => n.textContent.trim()).join(' | ')")
+        check("Allgemein → System: Schalter und Erklärung", 'Lumen als Startseite von webOS' in txt and 'nicht mehr im Hintergrund' in txt, txt[-500:])
+        await pg.evaluate("Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
+        st1 = await pg.evaluate("Lumen.system.home.state()")
+        ex = await pg.evaluate("window.__execs.filter(c => c.indexOf('homeapp on') >= 0)")
+        toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
+        check("einschalten: tvclean homeapp on, Zustand an, Meldung", st1 == 'on' and ex and 'tvclean.sh homeapp on' in ex[0] and 'nicht mehr im Hintergrund' in toast, (st1, ex[:1], toast))
+        await pg.evaluate("Lumen.system.home.set(false)"); await pg.wait_for_timeout(500)
+        st2 = await pg.evaluate("Lumen.system.home.state()")
+        check("ausschalten: LG-Startseite zurück", st2 == 'off', st2)
+        check("keine Seitenfehler (1s)", not errs, errs)
+        await ctx.close()
+
+        # Beim Hochfahren vorgeladen (unsichtbar): Start-Animation erst beim ersten Zeigen
+        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-V"', extra="window.__hidden = true;")
+        await pg.wait_for_timeout(1500)
+        s1 = await st(pg)
+        check("vorgeladen: keine Animation im Unsichtbaren", not s1['bootPlay'], s1)
+        await pg.evaluate("window.__hidden = false; document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(400)
+        s2 = await st(pg)
+        check("… beim ersten Zeigen startet sie", s2['boot'] and s2['bootPlay'], s2)
+        await pg.wait_for_timeout(1600)
+        s3 = await st(pg)
+        txt = await pg.evaluate("Lumen.timing.describe()")
+        check("… danach bedienbar, als vorgeladen erkannt", (not s3['boot']) and s3['mode'] == 'home' and 'vorgeladen' in txt, (s3, txt))
         await ctx.close()
 
         # ---------- 2. Home / Source / Standby: nichts wird ausgeblendet oder neu aufgebaut ----------

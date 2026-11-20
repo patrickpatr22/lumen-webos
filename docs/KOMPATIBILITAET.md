@@ -1,6 +1,6 @@
 # Kompatibilität
 
-**Stand:** November 2026, Lumen 1.8.3 · Lumen Leiste 1.2.4 · tvclean Update 9 · Installer 1.0
+**Stand:** November 2026, Lumen 1.9.0 · Lumen Leiste 1.2.4 · tvclean Update 10 · Installer 1.0
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -73,6 +73,8 @@ blendet die Leiste die Funktion aus oder fällt auf die TV-Einstellungen zurück
 | Bildschirm aus | `com.webos.service.tvpower/power/turnOffScreen` | ✅ webOS 25 |
 | Ein/Aus sofort erkennen (Start-Animation, schwarz abdecken) | `com.webos.service.tvpower/power/getPowerState` (Abo) – ohne Antwort erkennt Lumen das Aufwachen weiter an der Uhr | ⚠️ neu in 1.8, auf dem Testgerät noch nicht bestätigt |
 | Weniger Kaltstarts (`REFRESH_HOURS`) | `com.webos.service.qbd/setResetTime` – laut Messungen des Homebrew-Projekts Glasshouse auf webOS 10.3.1 (G4/C4); gilt bis zum nächsten Neustart | ✅ webOS 25 (qbd meldet nach dem Setzen 4320 min) |
+| Lumen als Startseite von webOS (`HOMEAPP`) | `com.webos.service.config/setConfigs` für `com.webos.memorymanager` (KeepOnLaunchEx, HomeGroup) und `com.webos.service.preloadmanager.supportAppList`, danach Neustart von `memchute.service` und `preload-manager.service`; Schlüssel wie beim Homebrew-Projekt AltHome (webOS 6+) | ⚠️ neu in Update 10, auf dem Testgerät noch nicht bestätigt |
+| Apps deinstallieren (Lumen) | `com.webos.appInstallService/remove`, sonst `…/dev/remove`; Apps mit `removable: false` bietet Lumen nicht an | ⚠️ neu in 1.9 |
 | App-Liste mit wenigen Feldern | `com.webos.applicationManager/listApps` mit `properties` – kennt das webOS das nicht, fragt Lumen ohne | ⚠️ neu in 1.8 |
 | Schlummerfunktion | App `com.webos.app.tvhotkey` (`activateType: sleep`) | ✅ webOS 25 |
 | Multi View, KI-Taste | Apps `com.webos.app.multiview`, `com.webos.app.aiconcierge` – erscheinen nur, wenn vorhanden | ✅ webOS 25 |
@@ -138,5 +140,6 @@ Anpassen → Animationen das Tempo senken oder einzelne Effekte abschalten.
 - [RootMyTV](https://github.com/RootMyTV/RootMyTV.github.io) · [CanI.RootMy.TV](https://cani.rootmy.tv/)
 - [LG Input Hook](https://repo.webosbrew.org/apps/org.webosbrew.inputhook/) im Homebrew-Repository
 - Prozessoren je Serie: [Expert Reviews (CES 2023)](https://www.expertreviews.co.uk/lg/1417661/ces-2023-lg-s-tv-range-updated-with-6th-gen-chips-and-webos-upgrades), [LG α9 Gen5](https://www.lg.com/lk/tvs/2022/alpha9), [Sound & Vision (2024)](https://www.soundandvision.com/content/lg-steps-0), [tab-tv](https://en.tab-tv.com/?p=14681)
+- Startseiten-Modus (Speicherverwaltung, Vorladen): [AltHome](https://github.com/kitsuned/AltHome)
 - Auffrisch-Neustart und Quick Start+: [Glasshouse – TV research](https://rorygallagher2024.github.io/glasshouse/development/TV-RESEARCH/), [Issue #1288](https://github.com/rorygallagher2024/glasshouse/issues/1288)
 - Plattform-Updates: [TechRadar](https://www.techradar.com/televisions/lg-reveals-drawn-out-plans-for-upgrading-your-oled-or-lcd-tvs-webos)

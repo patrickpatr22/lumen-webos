@@ -22,6 +22,7 @@
   var VKEY = 'lumen.ver', KILLS = 'lumen.kills', prevVer = null;
   try { prevVer = localStorage.getItem(VKEY); localStorage.setItem(VKEY, L.VERSION); } catch (e) { /* ignorieren */ }
   var afterUpdate = prevVer !== L.VERSION;
+  var hiddenStart = !!document.hidden;        // vorgeladen (Startseiten-Modus) statt geöffnet
 
   function list(k) {
     try { var a = JSON.parse(localStorage.getItem(k || KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -109,6 +110,7 @@
       page: rec.page,
       boot: rec.boot,
       update: rec.update,
+      preload: hiddenStart,
       total: m.usable,
       anim: m.boot != null ? m.usable - m.boot : 0,
       frame: m.frame,
@@ -168,7 +170,8 @@
     if (r.kind === 'cold') {
       var parts = '(' + (r.frame != null ? 'erstes Bild ' + sec(r.frame) + (r.anim ? ', ' : '') : '') + (r.anim ? 'Animation ' + sec(r.anim) : '') + ')';
       if (parts === '()') parts = '';
-      var lum = 'Lumen bedienbar nach ' + sec(r.total) + (parts ? ' ' + parts : '');
+      var lum = r.preload ? 'Lumen war vorgeladen und erschien beim ersten Zeigen sofort'
+        : 'Lumen bedienbar nach ' + sec(r.total) + (parts ? ' ' + parts : '');
       if (r.boot === true) return 'Letzter Kaltstart des Fernsehers: ' + (r.sys != null ? 'webOS brauchte ' + sec(r.sys) + ', dann ' : '') + lum + '.';
       if (r.boot === false && r.update) return 'Letzter Neustart von Lumen (nach dem Update auf ' + L.VERSION + '): ' + lum + '.';
       if (r.boot === false) {

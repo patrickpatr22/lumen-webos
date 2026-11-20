@@ -18,7 +18,7 @@ Unter [Releases](https://github.com/patrickpatr22/lumen-webos/releases/latest) g
 |---|---|
 | `Lumen-Komplett.zip` | alles für einen neuen Fernseher: Installer, Lumen, Lumen Leiste, tvclean, Anleitung |
 | `Lumen-Installer.exe` | nur der Installer |
-| `lumen.ipk`, `lumen-leiste.ipk`, `tvclean-update9.zip` | einzelne Pakete für Updates |
+| `lumen.ipk`, `lumen-leiste.ipk`, `tvclean-update10.zip` | einzelne Pakete für Updates |
 
 ### Neuer Fernseher
 
@@ -44,7 +44,7 @@ Für macOS, Linux oder wenn du lieber selbst tippst. `<TV-IP>` ist die IP-Adress
 ```sh
 # Pakete auf den Fernseher kopieren (-O: altes Kopierverfahren, der Fernseher kann kein SFTP)
 scp -O lumen.ipk lumen-leiste.ipk root@<TV-IP>:/tmp/
-unzip tvclean-update9.zip
+unzip tvclean-update10.zip
 scp -O -r tvclean root@<TV-IP>:/tmp/
 
 ssh -t root@<TV-IP>

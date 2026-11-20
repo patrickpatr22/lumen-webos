@@ -74,6 +74,33 @@ awk -v t=" \$tgt " -v k="\$((n+1))" 'index(\$0,t){c++; if(c==k) next} {print}' "
 mv "$T/mounts.tmp" "$T/mounts"
 EOF
 
+# ---- configd (Home-App-Modus): zusammengeführte Konfiguration wie auf dem Fernseher ----
+NODEBIN=$(command -v node)
+cat > "$T/configd_db.orig.json" <<'EOF'
+{"com.webos.memorymanager":{"KeepOnLaunchEx":["com.webos.app.home","com.webos.app.livetv"],"HomeGroup":["com.webos.app.home"],"LowMemThreshold":120},
+ "com.webos.service.preloadmanager":{"supportAppList":[{"id":"com.webos.app.home","preloadMode":"full","isEnabled":true},{"id":"netflix","preloadMode":"partial","isEnabled":true}]},
+ "com.webos.surfacemanager":{"keyFilters":[]}}
+EOF
+cp "$T/configd_db.orig.json" "$T/configd_db.json"
+cat > "$T/merge.js" <<'EOF'
+// setConfigs nachbilden: Schlüssel mit Punkten setzen verschachtelt (z. B. a.b.supportAppList)
+var fs = require('fs'), db = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+var cfg = JSON.parse(process.argv[3]).configs;
+Object.keys(cfg).forEach(function (k) {
+  var known = Object.keys(db).filter(function (t) { return k === t || k.indexOf(t + '.') === 0; })[0];
+  if (!known) { db[k] = cfg[k]; return; }
+  if (known === k) { db[k] = cfg[k]; return; }
+  var path = k.slice(known.length + 1).split('.'), o = db[known];
+  path.slice(0, -1).forEach(function (p) { o = o[p] = o[p] || {}; });
+  o[path[path.length - 1]] = cfg[k];
+});
+fs.writeFileSync(process.argv[2], JSON.stringify(db));
+EOF
+cat > "$BIN/systemctl" <<EOF
+#!/bin/sh
+echo "\$*" >> "$T/systemctl.calls"
+EOF
+
 # ---- luna-send-Mock ----
 cat > "$BIN/luna-send" <<EOF
 #!/bin/sh
@@ -137,6 +164,9 @@ case \$uri in
     [ -f "$T/qbd.unsupported" ] && { echo '{"returnValue":false,"errorText":"Unknown method \"setResetTime\" for category \"/\""}'; exit 0; }
     [ -f "$T/qbd.notyet" ] && { rm -f "$T/qbd.notyet"; echo '{"returnValue":false,"errorText":"Service does not exist: com.webos.service.qbd."}'; exit 0; }
     m=\$(echo "\$payload" | sed -n 's/.*"timeMin":\([0-9]*\).*/\1/p'); echo "\$m" > "$T/qbd.min"; echo '{"returnValue":true}' ;;
+  *.config/setConfigs)
+    [ -f "$T/configd.fail" ] && { echo '{"returnValue":false,"errorText":"mock: configd down"}'; exit 0; }
+    "$NODEBIN" "$T/merge.js" "$T/configd_db.json" "\$payload" && echo '{"returnValue":true}' || echo '{"returnValue":false,"errorText":"mock: merge"}' ;;
   *) echo '{"returnValue":false,"errorText":"mock: unknown"}' ;;
 esac
 EOF
@@ -145,5 +175,5 @@ cp "$BIN/luna-send" "$BIN/luna-send-pub"
 for f in "$BIN"/*; do sed -i "s#@T@#$T#g" "$f"; done
 chmod +x "$BIN"/*
 touch "$T/eim.ready"
-rm -f "$T/qbd.min" "$T/qbd.unsupported" "$T/qbd.notyet" "$T/eim.registered" "$T/luna.calls" "$T/launched" "$T/launch.fail" "$T/home.sticky"; echo netflix > "$T/fg.current"
+rm -f "$T/systemctl.calls" "$T/configd.fail" "$T/qbd.min" "$T/qbd.unsupported" "$T/qbd.notyet" "$T/eim.registered" "$T/luna.calls" "$T/launched" "$T/launch.fail" "$T/home.sticky"; echo netflix > "$T/fg.current"
 echo "env ready"

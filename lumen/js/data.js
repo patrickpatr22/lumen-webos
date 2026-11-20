@@ -23,7 +23,7 @@
       return a && a.id && a.visible !== false && a.id !== L.SELF_ID && L.INPUT_IDS.indexOf(a.id) < 0;
     }).map(function (a) {
       return { kind: 'app', id: a.id, title: a.title || a.id, iconPath: iconPathOf(a), iconSrc: '',
-        color: L.parseColor(a.iconColor) };
+        color: L.parseColor(a.iconColor), removable: a.removable !== false };
     });
   }
 
@@ -83,7 +83,7 @@
 
   // Nur diese Felder anfordern: die volle Antwort von listApps ist auf dem Fernseher mehrere
   // hundert KB groß, und das Auspacken blockiert die Oberfläche
-  var APP_PROPS = ['id', 'title', 'visible', 'folderPath', 'icon', 'mediumIcon', 'largeIcon', 'extraLargeIcon', 'iconColor'];
+  var APP_PROPS = ['id', 'title', 'visible', 'folderPath', 'icon', 'mediumIcon', 'largeIcon', 'extraLargeIcon', 'iconColor', 'removable'];
 
   // Liefert {apps, sig}. apps ist null, wenn sich nichts geändert hat.
   function loadApps() {

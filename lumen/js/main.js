@@ -248,6 +248,12 @@
     if (!S.away) return;
     S.away = false;
     document.body.classList.remove('paused');     // falls das Sichtbar-Ereignis erst später kommt
+    if (S.bootOnShow) {
+      S.bootOnShow = false;
+      if (L.timing) L.timing.cancelReturn();
+      L.anim.playBoot(afterShow, decodeVisible());
+      return;
+    }
     L.anim.decide(false).then(function (kind) {
       if (kind === 'boot') {
         L.anim.playBoot(afterShow, Promise.resolve(L.data.refresh(false)).then(decodeVisible));
@@ -388,6 +394,15 @@
     };
 
     decided.then(function (kind) {
+      // Beim Hochfahren vorgeladen (Startseiten-Modus): noch unsichtbar – die Start-Animation
+      // kommt erst, wenn Lumen das erste Mal gezeigt wird
+      if (kind === 'boot' && document.hidden) {
+        S.away = true;
+        S.bootOnShow = true;
+        L.anim.hideCover();
+        L.anim.build('none');
+        return;
+      }
       if (kind === 'boot') L.anim.playBoot(afterShow, ready);
       else {
         // Lumen wurde nur neu gestartet: mit gespeichertem Stand sofort, sonst kurz aufs Wichtigste warten

@@ -64,6 +64,7 @@ load_conf() {
     HOME_REDIRECT=1
     LAUNCHER_AS_INPUT=0
     REFRESH_HOURS=72
+    HOMEAPP=0
     [ -f "$TVC_CONF" ] || return 0
     mkdir -p "$TVC_STATE" 2>/dev/null
     # Windows-Zeilenenden entfernen, falls die Datei mit Notepad bearbeitet wurde. Die bereinigte
