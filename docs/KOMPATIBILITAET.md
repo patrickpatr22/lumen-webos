@@ -1,6 +1,6 @@
 # Kompatibilität
 
-**Stand:** November 2026, Lumen 1.9.0 · Lumen Leiste 1.2.4 · tvclean Update 10 · Installer 1.0
+**Stand:** November 2026, Lumen 1.9.1 · Lumen Leiste 1.2.4 · tvclean Update 11 · Installer 1.0
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -73,7 +73,7 @@ blendet die Leiste die Funktion aus oder fällt auf die TV-Einstellungen zurück
 | Bildschirm aus | `com.webos.service.tvpower/power/turnOffScreen` | ✅ webOS 25 |
 | Ein/Aus sofort erkennen (Start-Animation, schwarz abdecken) | `com.webos.service.tvpower/power/getPowerState` (Abo) – ohne Antwort erkennt Lumen das Aufwachen weiter an der Uhr | ⚠️ neu in 1.8, auf dem Testgerät noch nicht bestätigt |
 | Weniger Kaltstarts (`REFRESH_HOURS`) | `com.webos.service.qbd/setResetTime` – laut Messungen des Homebrew-Projekts Glasshouse auf webOS 10.3.1 (G4/C4); gilt bis zum nächsten Neustart | ✅ webOS 25 (qbd meldet nach dem Setzen 4320 min) |
-| Lumen als Startseite von webOS (`HOMEAPP`) | `com.webos.service.config/setConfigs` für `com.webos.memorymanager` (KeepOnLaunchEx, HomeGroup) und `com.webos.service.preloadmanager.supportAppList`, danach Neustart von `memchute.service` und `preload-manager.service`; Schlüssel wie beim Homebrew-Projekt AltHome (webOS 6+) | ⚠️ neu in Update 10, auf dem Testgerät noch nicht bestätigt |
+| Lumen als Startseite von webOS (`HOMEAPP`) | `com.webos.service.config/setConfigs` mit vollen Namen `com.webos.memorymanager.KeepOnLaunchEx`, `….HomeGroup`, `com.webos.service.preloadmanager.supportAppList`; Prüfung über `getConfigs` bzw. `configd_db.json` + `configd_factory_db.json`; danach Neustart von `memchute.service` und `preload-manager.service`. Idee von AltHome, Schlüsselnamen nach dem configd-Quelltext korrigiert | ⚠️ Update 10 trug den Speicher-Teil unter falschem Namen ein (webOS 25 bestätigt: setConfigs ok, Kontrolle sah „aus“); Update 11 noch nicht bestätigt |
 | Apps deinstallieren (Lumen) | `com.webos.appInstallService/remove`, sonst `…/dev/remove`; Apps mit `removable: false` bietet Lumen nicht an | ⚠️ neu in 1.9 |
 | App-Liste mit wenigen Feldern | `com.webos.applicationManager/listApps` mit `properties` – kennt das webOS das nicht, fragt Lumen ohne | ⚠️ neu in 1.8 |
 | Schlummerfunktion | App `com.webos.app.tvhotkey` (`activateType: sleep`) | ✅ webOS 25 |

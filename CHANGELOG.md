@@ -1,5 +1,36 @@
 # Änderungen
 
+## 2026-11-21 – Lumen 1.9.1, tvclean Update 11: Startseiten-Modus repariert
+
+Vom Testgerät: Der Schalter meldete „hat nicht geklappt“, obwohl das Protokoll zweimal „Lumen ist jetzt
+die Startseite“ zeigte. Ursache, nachgelesen im Quelltext von configd (github.com/webosose/configd):
+
+- `setConfigs` ändert `/var/preferences/configd_db.json` nicht – die gesetzten Werte stehen in
+  `configd_factory_db.json`, gültig ist beides zusammen. Die Kontrolle las nur die erste Datei und sah
+  deshalb immer „aus“.
+- `setConfigs` teilt jeden Namen am letzten Punkt in Kategorie und Schlüssel. Update 10 setzte (wie
+  AltHome) `com.webos.memorymanager` als ganzes Objekt – das landete als Schlüssel `memorymanager` der
+  Kategorie `com.webos`, die Speicherverwaltung sah nichts davon. Das Vorladen (voller Name
+  `…preloadmanager.supportAppList`) war dagegen schon richtig.
+
+### tvclean Update 11
+- Schlüssel einzeln mit vollem Namen (`com.webos.memorymanager.KeepOnLaunchEx`, `….HomeGroup`).
+- Zustand wie configd: Systemschicht + gesetzte Werte, bevorzugt direkt über `getConfigs`
+  (`src=live`), sonst aus beiden Dateien (`src=files`).
+- Nach dem Setzen wird nachgeprüft; bleibt webOS beim alten Wert, ist das ein Fehler (vorher: „erledigt“).
+- Der Fehleintrag aus Update 10 wird entfernt (`homeapp on`/`off`).
+- `off` löscht die eigenen Einträge, wo die Sicherung den LG-Werten entspricht – dann gilt wieder genau
+  die Systemeinstellung.
+- Letzter Fehler in `state/homeapp.err`; `homeapp status` gibt ihn als `error=…` aus, ins Protokoll kommt
+  derselbe Fehler nur einmal.
+- Tests: configd-Attrappe nach dem OSE-Quelltext (Factory-Datei, Teilung am letzten Punkt, null löscht,
+  getConfigs) – die alte Fassung fällt damit durch, genau wie auf dem Fernseher.
+
+### Lumen 1.9.1
+- Unter dem Schalter steht jetzt der genaue Grund, wenn etwas nicht klappt („Letzter Fehler: …“);
+  die Meldung verweist darauf. Ein zu altes tvclean wird erkannt (Hinweis auf Update 11).
+- Ist der Modus an und direkt bei webOS geprüft, steht das dabei.
+
 ## 2026-11-21 – Lumen 1.9.0, tvclean Update 10: Lumen als Startseite von webOS, Apps deinstallieren
 
 ### Lumen 1.9.0

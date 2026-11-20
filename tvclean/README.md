@@ -95,7 +95,7 @@ Die wichtigsten Einträge:
 | `EXTRA_HOSTS` | eigene zusätzliche Domains |
 | `HOME_REDIRECT` | Home-Wächter: webOS-Home → Launcher (1/0, Standard 1) |
 | `LAUNCHER_AS_INPUT` | Launcher zusätzlich als TV-Eingang anmelden (1/0, Standard 0) |
-| `HOMEAPP` | Lumen als Startseite von webOS (1/0, Standard 0): tritt in der Speicherverwaltung und beim Vorladen an die Stelle der LG-Startseite – webOS beendet Lumen nicht mehr im Hintergrund. Schalten mit `tvclean.sh homeapp on|off` oder in Lumen unter Anpassen → Allgemein → System. Die Originalwerte werden gesichert und bei `off`/`uninstall` zurückgeschrieben. |
+| `HOMEAPP` | Lumen als Startseite von webOS (1/0, Standard 0): tritt in der Speicherverwaltung und beim Vorladen an die Stelle der LG-Startseite – webOS beendet Lumen nicht mehr im Hintergrund. Schalten mit `tvclean.sh homeapp on|off` oder in Lumen unter Anpassen → Allgemein → System. Die Originalwerte werden gesichert und bei `off`/`uninstall` zurückgeschrieben. `homeapp status` zeigt den gültigen Zustand (direkt von webOS) und ggf. den letzten Fehler (`error=…`). |
 | `REFRESH_HOURS` | Betriebsstunden, nach denen webOS den Fernseher beim Ausschalten neu startet (Standard 72, `0` = webOS-Vorgabe 24 h). Danach ist das nächste Einschalten ein Kaltstart – je seltener, desto öfter startet der Fernseher in 1–2 s. Gilt bis zum nächsten Neustart und wird bei jedem Start neu gesetzt (`init.d/50-tvclean-refresh`, Dienst `com.webos.service.qbd`). |
 
 Diese Apps sind **geschützt** und werden nie ausgeblendet oder entfernt: Home, Einstellungen, HDMI-Eingänge, Input-Hub, Homebrew Channel und dein Launcher. So kannst du dich nicht aussperren.

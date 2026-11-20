@@ -329,13 +329,13 @@ cmd_homeapp() { # homeapp on|off|status
             homeapp_on; _ch_rc=$?
             case $_ch_rc in
                 0) homeapp_conf 1; ok "Lumen ist jetzt die Startseite von webOS (bleibt im Speicher, wird vorgeladen)" ;;
-                3) bad "Auf diesem webOS nicht möglich: $(homeapp_describe)"; return 3 ;;
-                *) bad "Hat nicht geklappt (siehe: tvclean.sh log)"; return 1 ;;
+                3) bad "Auf diesem webOS nicht möglich: $(homeapp_lasterr)"; return 3 ;;
+                *) bad "Hat nicht geklappt: $(homeapp_lasterr)"; return 1 ;;
             esac
             ;;
         off)
             if homeapp_off; then homeapp_conf 0; ok "LG-Startseite wiederhergestellt"
-            else bad "Hat nicht geklappt (siehe: tvclean.sh log)"; return 1; fi
+            else bad "Hat nicht geklappt: $(homeapp_lasterr)"; return 1; fi
             ;;
         status) homeapp_status ;;
         *) echo "Aufruf: tvclean.sh homeapp on|off|status"; return 2 ;;

@@ -33,9 +33,24 @@ window.PalmServiceBridge.prototype.call = function(uri, payload) {
       if (window.__noRemove) out = 'FAIL {"returnValue":false,"errorText":"not removable"}';
       else { (window.__removed = window.__removed || []).push(rid); out = 'GONE'; }
     }
-    else if (cmd.indexOf('homeapp on') >= 0) { window.__homeapp = window.__haUnsupported ? 'unsupported' : 'on'; out = 'state=' + window.__homeapp + ' keep=lumen'; }
-    else if (cmd.indexOf('homeapp off') >= 0) { window.__homeapp = 'off'; out = 'state=off keep=lg'; }
-    else if (cmd.indexOf('homeapp status') >= 0) out = 'state=' + (window.__homeapp || 'off') + ' keep=lg group=com.webos.app.home preload=lg:full backup=no';
+    else if (cmd.indexOf('tvclean.sh homeapp') >= 0) {
+      // tvclean nachbilden: __haMode = ok | ignore (webOS übernimmt nicht) | unsupported | old (Update < 10)
+      var mode = window.__haMode || 'ok', parts = [];
+      if (mode === 'old') parts.push('Unbekannter Befehl: homeapp', 'Aufruf: tvclean.sh <Befehl>');
+      else {
+        if (cmd.indexOf('homeapp on') >= 0) {
+          if (mode === 'ok') { window.__homeapp = 'on'; window.__haErr = ''; parts.push('  [OK]   Lumen ist jetzt die Startseite von webOS'); }
+          else if (mode === 'unsupported') { window.__homeapp = 'unsupported'; window.__haErr = 'die Speicherverwaltung von webOS kennt keine Startseite (KeepOnLaunchEx fehlt)'; parts.push('  [!!]   Auf diesem webOS nicht möglich: ' + window.__haErr); }
+          else { window.__haErr = 'eingetragen, aber webOS meldet weiterhin: state=off keep=lg'; parts.push('  [!!]   Hat nicht geklappt: ' + window.__haErr); }
+        } else if (cmd.indexOf('homeapp off') >= 0) { window.__homeapp = 'off'; window.__haErr = ''; parts.push('  [OK]   LG-Startseite wiederhergestellt'); }
+        if (cmd.indexOf('homeapp status') >= 0) {
+          var hs = window.__homeapp || 'off';
+          parts.push('state=' + hs + (hs === 'on' ? ' keep=lumen group=de.lumenhome.launcher preload=lumen:partial backup=yes src=live junk=no' : ' keep=lg group=com.webos.app.home preload=lg:full backup=no src=live junk=no'));
+          if (window.__haErr) parts.push('error=' + window.__haErr);
+        }
+      }
+      out = parts.join('\n');
+    }
     else if (cmd.indexOf('cat /proc/uptime; echo @@') >= 0) out = '93600.50 120000.00\n@@\n{"returnValue":true,"timeMin":4320}';
     else if (cmd.indexOf('getAppInfo') >= 0) out = window.__barInstalled ? '{"appInfo":{"folderPath":"/x"},"returnValue":true}' : '{"returnValue":false}';
     res = { returnValue: true, stdoutString: out };
@@ -392,8 +407,26 @@ async def main():
         await pg.evaluate("Lumen.ui.openSettings('general')"); await pg.wait_for_timeout(600)
         txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note, .set-head')].map(n => n.textContent.trim()).join(' | ')")
         check("Allgemein → System: Schalter und Erklärung", 'Lumen als Startseite von webOS' in txt and 'nicht mehr im Hintergrund' in txt, txt[-500:])
+        notes = "[...document.querySelectorAll('.set-note')].map(n => n.textContent.trim()).join(' | ')"
+        # altes tvclean (kennt „homeapp“ nicht)
+        await pg.evaluate("window.__haMode = 'old'; Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
+        toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
+        check("altes tvclean: erkannt, Hinweis auf Update 11", await pg.evaluate("Lumen.system.home.state()") == 'notvclean' and 'Update 11' in toast and 'Update 11' in await pg.evaluate(notes), toast)
+        # webOS nimmt die Einstellung an, liefert sie aber nicht aus → Grund unter dem Schalter
+        await pg.evaluate("window.__haMode = 'ignore'; Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
+        toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
+        nt = await pg.evaluate(notes)
+        check("Fehler: Meldung verweist auf den Grund, Zustand aus", await pg.evaluate("Lumen.system.home.state()") == 'off' and 'Grund steht unter dem Schalter' in toast, (toast,))
+        check("Fehler: genauer Grund steht unter dem Schalter", 'Letzter Fehler: eingetragen, aber webOS meldet weiterhin' in nt, nt[-400:])
+        await pg.evaluate("Lumen.system.home.load(true)"); await pg.wait_for_timeout(400)
+        check("Fehler bleibt nach erneutem Prüfen sichtbar (error= aus dem Status)", 'Letzter Fehler: eingetragen' in await pg.evaluate(notes))
+        await pg.evaluate("window.__haMode = 'unsupported'; Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
+        check("nicht möglich: mit Grund", await pg.evaluate("Lumen.system.home.state()") == 'unsupported' and 'kennt keine Startseite' in await pg.evaluate(notes))
+        await pg.evaluate("window.__haMode = 'ok'; window.__homeapp = 'off'")
         await pg.evaluate("Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
         st1 = await pg.evaluate("Lumen.system.home.state()")
+        nt = await pg.evaluate(notes)
+        check("an: kein alter Fehler mehr, „direkt bei webOS nachgeprüft“", 'Letzter Fehler' not in nt and 'Direkt bei webOS nachgeprüft' in nt, nt[-300:])
         ex = await pg.evaluate("window.__execs.filter(c => c.indexOf('homeapp on') >= 0)")
         toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
         check("einschalten: tvclean homeapp on, Zustand an, Meldung", st1 == 'on' and ex and 'tvclean.sh homeapp on' in ex[0] and 'nicht mehr im Hintergrund' in toast, (st1, ex[:1], toast))

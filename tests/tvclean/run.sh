@@ -9,7 +9,7 @@ BIN=$T/bin
 sh "$(dirname "$T")/mkenv.sh" >/dev/null
 export TVC_ROOT=$FR TVC_PROC_MOUNTS=$T/mounts TVC_MOUNT=$BIN/mount TVC_UMOUNT=$BIN/umount
 export PATH="$BIN:$PATH"
-export TVC_CONFIGD_DB=$T/configd_db.json
+export TVC_CONFIGD_DB=$T/configd_db.json TVC_CONFIGD_FACTORY=$T/configd_factory_db.json
 export TVC_REFRESH_STATE=$T/refresh.state; rm -f $T/refresh.state $T/fg-none.log $T/fg.log
 [ "${2:-}" = nonode ] && export TVC_NODE=none
 TV="$SH $FR/var/lib/webosbrew/tvclean/tvclean.sh"
@@ -248,31 +248,71 @@ t "zurück im Wächter-Modus: abgemeldet" "! grep -q com.free.launcher $T/eim.re
 
 echo "--- Home-App-Modus (Lumen als Startseite von webOS)"
 HA_BAK=$FR/var/lib/webosbrew/tvclean/state/homeapp.backup.json
-jq_() { node -e "var d=JSON.parse(require('fs').readFileSync('$T/configd_db.json','utf8'));console.log(JSON.stringify($1))"; }
+HA_ERR=$FR/var/lib/webosbrew/tvclean/state/homeapp.err
+TLOG=$FR/var/lib/webosbrew/tvclean/state/tvclean.log
+FAC=$T/configd_factory_db.json
+# gültiger Wert wie bei configd: Factory-Datei gewinnt vor configd_db.json
+cfg_() { node -e "var fs=require('fs');function r(f){try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return {}}}
+var m=r('$T/configd_db.json'),f=r('$FAC'),n='$1',i=n.lastIndexOf('.'),c=n.slice(0,i),k=n.slice(i+1);
+var v=f[c]&&k in f[c]?f[c][k]:m[c]?m[c][k]:undefined;console.log(JSON.stringify(v))"; }
+fac_() { node -e "var f={};try{f=JSON.parse(require('fs').readFileSync('$FAC','utf8'))}catch(e){};console.log(JSON.stringify($1))"; }
+ORIG_KEEP='["com.webos.app.home","com.webos.app.livetv"]'
+ORIG_LIST='[{"id":"com.webos.app.home","preloadMode":"full","isEnabled":true},{"id":"netflix","preloadMode":"partial","isEnabled":true}]'
 if [ "${2:-}" = nonode ]; then
   t "ohne node: Status sagt es" "$TV homeapp status | grep -q 'state=nonode'"
-  $TV homeapp on >/dev/null; t "ohne node: an geht nicht, nichts geändert" "cmp -s $T/configd_db.json $T/configd_db.orig.json && [ ! -e $HA_BAK ]"
+  $TV homeapp on >/dev/null; t "ohne node: an geht nicht, nichts geändert" "cmp -s $T/configd_db.json $T/configd_db.orig.json && [ ! -e $FAC ] && [ ! -e $HA_BAK ]"
 else
-  t "Status vorher: aus, LG-Startseite" "$TV homeapp status | grep -q 'state=off keep=lg group=com.webos.app.home preload=lg:full backup=no'"
+  t "Status vorher: aus, LG-Startseite, direkt bei webOS gelesen" "$TV homeapp status | grep -q 'state=off keep=lg group=com.webos.app.home preload=lg:full backup=no src=live junk=no'"
   : > $T/luna.calls; : > $T/systemctl.calls
-  $TV homeapp on >/dev/null
-  t "an: Lumen statt LG in KeepOnLaunchEx und HomeGroup" "[ \"\$(jq_ 'd[\"com.webos.memorymanager\"].KeepOnLaunchEx')\" = '[\"com.free.launcher\",\"com.webos.app.livetv\"]' ] && [ \"\$(jq_ 'd[\"com.webos.memorymanager\"].HomeGroup')\" = '[\"com.free.launcher\"]' ]"
-  t "an: übrige Speicher-Einstellungen unverändert" "[ \"\$(jq_ 'd[\"com.webos.memorymanager\"].LowMemThreshold')\" = 120 ]"
-  t "an: Lumen wird vorgeladen (partial), Netflix unverändert" "[ \"\$(jq_ 'd[\"com.webos.service.preloadmanager\"].supportAppList')\" = '[{\"id\":\"com.free.launcher\",\"preloadMode\":\"partial\",\"isEnabled\":true},{\"id\":\"netflix\",\"preloadMode\":\"partial\",\"isEnabled\":true}]' ]"
+  $TV homeapp on >/dev/null; rc=$?
+  t "an: Erfolg" "[ $rc = 0 ] && [ ! -e $HA_ERR ]"
+  t "an: einzelne Schlüssel mit vollem Namen gesetzt (nicht die ganze Kategorie)" "grep 'setConfigs' $T/luna.calls | grep -q '\"com.webos.memorymanager.KeepOnLaunchEx\"' && ! grep 'setConfigs' $T/luna.calls | grep -q '\"com.webos.memorymanager\":{'"
+  t "an: configd_db.json bleibt unberührt (webOS schreibt dort nicht)" "cmp -s $T/configd_db.json $T/configd_db.orig.json"
+  t "an: gültig ist Lumen statt LG in KeepOnLaunchEx und HomeGroup" "[ \"\$(cfg_ com.webos.memorymanager.KeepOnLaunchEx)\" = '[\"com.free.launcher\",\"com.webos.app.livetv\"]' ] && [ \"\$(cfg_ com.webos.memorymanager.HomeGroup)\" = '[\"com.free.launcher\"]' ]"
+  t "an: übrige Speicher-Einstellungen unverändert" "[ \"\$(cfg_ com.webos.memorymanager.LowMemThreshold)\" = 120 ]"
+  t "an: Lumen wird vorgeladen (partial), Netflix unverändert" "[ \"\$(cfg_ com.webos.service.preloadmanager.supportAppList)\" = '[{\"id\":\"com.free.launcher\",\"preloadMode\":\"partial\",\"isEnabled\":true},{\"id\":\"netflix\",\"preloadMode\":\"partial\",\"isEnabled\":true}]' ]"
+  t "an: kein Eintrag unter falschem Namen (Kategorie com.webos)" "[ \"\$(fac_ 'f[\"com.webos\"]')\" = '' ] || [ \"\$(fac_ 'f[\"com.webos\"]')\" = 'undefined' ]"
   t "an: Dienste neu gestartet, LG-Startseite freigegeben" "grep -q 'restart memchute.service' $T/systemctl.calls && grep -q 'restart preload-manager.service' $T/systemctl.calls && grep -q 'closeByAppId {\"id\":\"com.webos.app.home\"}' $T/luna.calls"
-  t "an: Sicherung angelegt, HOMEAPP=1 gemerkt" "[ -s $HA_BAK ] && grep -q '^HOMEAPP=1' $CONF"
-  t "Status: an" "$TV homeapp status | grep -q 'state=on keep=lumen' && $TV status | grep -q 'Startseite von webOS: an'"
+  t "an: Sicherung mit den LG-Werten angelegt, HOMEAPP=1 gemerkt" "[ -s $HA_BAK ] && grep -q 'com.webos.app.home' $HA_BAK && grep -q '^HOMEAPP=1' $CONF"
+  t "Status: an (live)" "$TV homeapp status | grep -q 'state=on keep=lumen group=com.free.launcher preload=lumen:partial backup=yes src=live junk=no' && $TV status | grep -q 'Startseite von webOS: an'"
+  touch $T/configd.noget
+  t "Status ohne getConfigs: aus beiden Dateien zusammengesetzt, trotzdem an" "$TV homeapp status | grep -q 'state=on keep=lumen.*src=files'"
+  rm -f $T/configd.noget
   : > $T/systemctl.calls; $TV homeapp on >/dev/null
   t "nochmal an: nichts neu gestartet" "[ ! -s $T/systemctl.calls ]"
+  $TV homeapp off >/dev/null; rc=$?
+  t "aus: eigene Einträge gelöscht, es gilt wieder LG" "[ $rc = 0 ] && [ \"\$(fac_ 'f[\"com.webos.memorymanager\"]')\" = '' -o \"\$(fac_ 'f[\"com.webos.memorymanager\"]')\" = 'undefined' ] && [ \"\$(cfg_ com.webos.memorymanager.KeepOnLaunchEx)\" = '$ORIG_KEEP' ] && [ \"\$(cfg_ com.webos.service.preloadmanager.supportAppList)\" = '$ORIG_LIST' ]"
+  t "aus: Sicherung weg, HOMEAPP=0, Status aus" "[ ! -e $HA_BAK ] && grep -q '^HOMEAPP=0' $CONF && $TV homeapp status | grep -q '^state=off keep=lg'"
+  # Zustand nach Update 10 nachstellen: ganze Kategorie unter falschem Namen, Vorladen schon richtig
+  node -e "var o=JSON.parse(require('fs').readFileSync('$T/configd_db.orig.json','utf8'));var m=JSON.parse(JSON.stringify(o['com.webos.memorymanager']));m.KeepOnLaunchEx=['com.free.launcher','com.webos.app.livetv'];m.HomeGroup=['com.free.launcher'];
+require('fs').writeFileSync('$FAC',JSON.stringify({'com.webos':{memorymanager:m},'com.webos.service.preloadmanager':{supportAppList:[{id:'com.free.launcher',preloadMode:'partial',isEnabled:true},{id:'netflix',preloadMode:'partial',isEnabled:true}]},'com.webos.service.config':{usrDefined:['com.webos.memorymanager','com.webos.service.preloadmanager.supportAppList']}}));
+require('fs').writeFileSync('$HA_BAK',JSON.stringify({KeepOnLaunchEx:o['com.webos.memorymanager'].KeepOnLaunchEx,HomeGroup:o['com.webos.memorymanager'].HomeGroup,supportAppList:o['com.webos.service.preloadmanager'].supportAppList}))"
+  t "nach Update 10: Status erkennt halbe Einrichtung und Fehleintrag" "$TV homeapp status | grep -q 'state=off keep=lg group=com.webos.app.home preload=lumen:partial backup=yes src=live junk=yes'"
+  : > $T/systemctl.calls
+  $TV homeapp on >/dev/null; rc=$?
+  t "nach Update 10: an repariert es – Fehleintrag weg, Lumen gültig" "[ $rc = 0 ] && [ \"\$(fac_ 'f[\"com.webos\"]')\" = '' -o \"\$(fac_ 'f[\"com.webos\"]')\" = 'undefined' ] && [ \"\$(cfg_ com.webos.memorymanager.KeepOnLaunchEx)\" = '[\"com.free.launcher\",\"com.webos.app.livetv\"]' ] && grep -q 'alten Fehleintrag (Update 10) entfernt' $TLOG && grep -q 'restart memchute.service' $T/systemctl.calls"
+  t "nach Update 10: Sicherung blieb die von LG" "grep -q 'com.webos.app.home' $HA_BAK"
   $TV homeapp off >/dev/null
-  t "aus: alles wie vorher, Sicherung weg, HOMEAPP=0" "[ \"\$(jq_ 'd[\"com.webos.memorymanager\"]')\" = \"\$(node -e \"console.log(JSON.stringify(require('$T/configd_db.orig.json')['com.webos.memorymanager']))\")\" ] && [ \"\$(jq_ 'd[\"com.webos.service.preloadmanager\"]')\" = \"\$(node -e \"console.log(JSON.stringify(require('$T/configd_db.orig.json')['com.webos.service.preloadmanager']))\")\" ] && [ ! -e $HA_BAK ] && grep -q '^HOMEAPP=0' $CONF"
+  t "nach Update 10: aus stellt genau LG wieder her" "[ \"\$(cfg_ com.webos.memorymanager.KeepOnLaunchEx)\" = '$ORIG_KEEP' ] && [ \"\$(cfg_ com.webos.memorymanager.HomeGroup)\" = '[\"com.webos.app.home\"]' ] && [ \"\$(cfg_ com.webos.service.preloadmanager.supportAppList)\" = '$ORIG_LIST' ]"
+  # configd sagt ja, übernimmt aber nichts → ehrlich als Fehler melden, Grund für Lumen
+  touch $T/configd.ignore; : > $T/systemctl.calls
+  OUT=$($TV homeapp on); rc=$?
+  t "webOS übernimmt nicht: Fehler statt „erledigt“, nichts neu gestartet" "[ $rc = 1 ] && echo \"\$OUT\" | grep -q 'Hat nicht geklappt: eingetragen, aber webOS meldet weiterhin' && [ ! -s $T/systemctl.calls ] && grep -q '^HOMEAPP=0' $CONF"
+  t "webOS übernimmt nicht: Status liefert den Grund (error=)" "$TV homeapp status | grep -q '^error=eingetragen, aber webOS meldet weiterhin: state=off'"
+  $TV homeapp on >/dev/null
+  t "gleicher Fehler zweimal: nur einmal im Protokoll" "[ \$(grep -c 'webOS meldet weiterhin' $TLOG) = 1 ]"
+  rm -f $T/configd.ignore $HA_BAK
   touch $T/configd.fail; $TV homeapp on >/dev/null; rc=$?
-  t "configd verweigert: Fehler gemeldet, nichts gemerkt" "[ $rc != 0 ] && grep -q '^HOMEAPP=0' $CONF && grep -q 'setConfigs fehlgeschlagen' $FR/var/lib/webosbrew/tvclean/state/tvclean.log"
-  rm -f $T/configd.fail $HA_BAK; cp $T/configd_db.orig.json $T/configd_db.json
+  t "configd verweigert: Fehler mit Antwort von webOS, nichts gemerkt" "[ $rc != 0 ] && grep -q '^HOMEAPP=0' $CONF && grep -q 'abgelehnt (setConfigs:.*configd down' $HA_ERR"
+  rm -f $T/configd.fail
+  $TV homeapp on >/dev/null
+  t "danach geklappt: Fehler gelöscht" "[ ! -e $HA_ERR ] && ! $TV homeapp status | grep -q '^error='"
+  $TV homeapp off >/dev/null
+  rm -f $HA_BAK $FAC
   echo '{"com.webos.service.preloadmanager":{"supportAppList":[]}}' > $T/configd_db.json
   $TV homeapp on >/dev/null; rc=$?
-  t "ohne Speicherverwaltung: „nicht möglich“, nichts angelegt" "[ $rc = 3 ] && [ ! -e $HA_BAK ] && $TV homeapp status | grep -q state=unsupported"
-  cp $T/configd_db.orig.json $T/configd_db.json; rm -f $HA_BAK
+  t "ohne Speicherverwaltung: „nicht möglich“ mit Grund, nichts angelegt" "[ $rc = 3 ] && [ ! -e $HA_BAK ] && $TV homeapp status | grep -q state=unsupported && grep -q 'kennt keine Startseite' $HA_ERR"
+  cp $T/configd_db.orig.json $T/configd_db.json; rm -f $HA_BAK $HA_ERR
   # nach jedem Start sicherstellen (Boot-Hook)
   sed -i 's/^HOMEAPP=.*/HOMEAPP=1/' $CONF
   t "Boot-Hook verlinkt" "[ -L $FR/var/lib/webosbrew/init.d/60-tvclean-homeapp ]"
@@ -288,7 +328,7 @@ t "uninstall: Links weg" "[ ! -e $FR/var/lib/webosbrew/init.d/10-tvclean-hosts ]
 t "uninstall: hosts = HBC" "cmp -s $FR/etc/hosts $T/hbc_hosts"
 t "uninstall: Apps original" "cmp -s $FR/usr/palm/applications/com.webos.app.discovery/appinfo.json $FR/usr/palm/applications/com.webos.app.discovery/appinfo.json.ORIG && cmp -s $FR/media/developer/apps/usr/palm/applications/com.free.launcher/appinfo.json $FR/media/developer/apps/usr/palm/applications/com.free.launcher/appinfo.json.ORIG"
 t "uninstall: Eingang abgemeldet" "! grep -q com.free.launcher $T/eim.registered 2>/dev/null"
-[ "${2:-}" = nonode ] || t "uninstall: LG-Startseite wiederhergestellt" "[ \"\$(jq_ 'd[\"com.webos.memorymanager\"]')\" = \"\$(node -e \"console.log(JSON.stringify(require('$T/configd_db.orig.json')['com.webos.memorymanager']))\")\" ] && [ ! -e $HA_BAK ]"
+[ "${2:-}" = nonode ] || t "uninstall: LG-Startseite wiederhergestellt" "[ \"\$(cfg_ com.webos.memorymanager.KeepOnLaunchEx)\" = '$ORIG_KEEP' ] && [ \"\$(cfg_ com.webos.service.preloadmanager.supportAppList)\" = '$ORIG_LIST' ] && [ ! -e $HA_BAK ]"
 t "uninstall: nur HBC-Mount übrig" "[ \$(wc -l < $T/mounts) = 1 ]"
 sleep 0.5
 LEFT=$(for p in /proc/[0-9]*; do tr '\0' '\n' 2>/dev/null < $p/environ | grep -qx TVCLEAN_HOMEWATCH=1 && echo x; done | wc -l)
