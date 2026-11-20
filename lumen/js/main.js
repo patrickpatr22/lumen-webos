@@ -193,10 +193,16 @@
   var wakeTimer = null, laterTimer = null;
 
   function afterShow() {
+    if (L.timing) L.timing.mark('usable');
     L.greet.next();
     bumpIdle();
     L.wled.color(S.accent);
+    if (deferred) { var d = deferred; deferred = null; setTimeout(d, 1200); }
   }
+
+  // Beim Start nicht Nötiges (Web-Backend, Leiste-/Autoshot-Schalter, Abgleich der App-Liste)
+  // läuft erst, wenn Lumen steht – vorher würde es mit der Animation um den Homebrew-Dienst konkurrieren
+  var deferred = null;
 
   // Arbeit, die nach dem Zurückkommen nicht sofort sein muss, kommt erst, wenn alles steht
   function later() {
@@ -297,12 +303,21 @@
     S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };
     L.home.applyFocus(true);
     applyLaunchParams(launchParams(), false);
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { if (L.timing) L.timing.mark('frame'); });
+
+    // Zuerst klären, ob gerade eingeschaltet wurde – davon hängt ab, was als Erstes zu sehen ist
+    var decided = L.anim.decide(true);
+
+    // Mit gespeichertem Stand muss nichts abgewartet werden: die Startseite steht schon.
+    // Die App-Liste wird erst abgeglichen, wenn Lumen bedienbar ist (nach einem Update sofort,
+    // weil dann die Symbole neu abgelegt werden müssen).
+    var early = !cache || S.iconsStale || L.anim.styleOf() === 'long';
 
     // Laden läuft hinter der Start-Animation: Liste, Vorschaubilder, Schrift, Symbole
     var synced = L.preview.sync().then(function () { L.home.updateArt(L.home.currentItem(), true, true); });
-    var refreshed = new Promise(function (res) {
+    var refreshed = early ? new Promise(function (res) {
       setTimeout(function () { Promise.resolve(L.data.refresh(false)).then(res, res); }, cache ? 300 : 0);
-    });
+    }) : Promise.resolve();
     var fonts = document.fonts && document.fonts.ready ? document.fonts.ready.then(function () {
       L.home.measure(); L.home.applyFocus(true); L.home.fitTitle();
     }) : Promise.resolve();
@@ -321,16 +336,19 @@
 
     L.greet.start();
     L.anim.watchWake(function () { if (S.mode === 'home' || S.mode === 'settings') replayBoot(); });
-    L.preview.syncAutoshot();
-    L.bar.sync(false);
-    if (L.prefs.backend.on) L.backend.start();
-    L.backend.watch();
+    deferred = function () {
+      if (!early) L.data.refresh(false);
+      L.preview.syncAutoshot();
+      L.bar.sync(false);
+      if (L.prefs.backend.on) L.backend.start();
+      L.backend.watch();
+    };
 
-    L.anim.decide(true).then(function (kind) {
+    decided.then(function (kind) {
       if (kind === 'boot') L.anim.playBoot(afterShow, ready);
       else {
-        // Lumen wurde nur neu gestartet: kurz warten, bis das Wichtigste da ist, dann auftauchen
-        Promise.race([ready, new Promise(function (r) { setTimeout(r, 1200); })]).then(function () {
+        // Lumen wurde nur neu gestartet: mit gespeichertem Stand sofort, sonst kurz aufs Wichtigste warten
+        Promise.race([ready, new Promise(function (r) { setTimeout(r, cache ? 0 : 1200); })]).then(function () {
           L.anim.hideCover(); L.anim.build(L.prefs.anim.on ? 'reveal' : 'none'); afterShow();
         });
       }

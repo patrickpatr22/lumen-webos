@@ -1,10 +1,23 @@
 # Änderungen
 
+## 2026-11-20 – Lumen 1.7.0: schneller Start
+
+### Lumen 1.7.0
+- **Kurze Start-Animation als Standard** (ca. 0,8 s + 0,55 s Flug statt 3,5 s + 1 s). Die lange
+  Version gibt es weiter unter Anpassen → Animationen → Länge.
+- **Kein Warten mehr aufs Laden:** Die Startseite steht mit dem Stand vom letzten Mal sofort, die
+  App-Liste wird danach im Hintergrund abgeglichen. Nur beim allerersten Start wartet Lumen höchstens 1,5 s.
+- **Einschalten aus dem Standby wird nach spätestens 0,5 s bemerkt** (vorher bis zu 3 s mit altem Bild).
+- Die Kaltstart-Prüfung wartet höchstens 0,3 s auf den Homebrew-Dienst (vorher 0,7 s) und läuft als
+  Erstes. Web-Backend, Leiste-/Autoshot-Schalter und App-Abgleich starten erst, wenn Lumen bedienbar ist.
+- **Startzeiten messen:** Anpassen → Animationen zeigt, wie lange der letzte Start bis „bedienbar“
+  gedauert hat; die letzten 50 Starts stehen in `/var/lib/webosbrew/lumen/start.log`.
+
 ## 2026-11-15 – erste Veröffentlichung
 
 | Teil | Version |
 |---|---|
-| Lumen | 1.6.2 |
+| Lumen | 1.6.2 (aktuell: 1.7.0) |
 | Lumen Leiste | 1.2.3 |
 | tvclean | Update 8 |
 | Lumen Installer | 1.0 |

@@ -1,4 +1,4 @@
-# Lumen 1.5 – Funktionstests mit nachgebildetem webOS-Bus (Luna, Homebrew-Exec) und WLED.
+# Lumen 1.7 – Funktionstests mit nachgebildetem webOS-Bus (Luna, Homebrew-Exec) und WLED.
 import asyncio, json, re, subprocess, os, time, sys
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,7 +24,7 @@ window.PalmServiceBridge.prototype.call = function(uri, payload) {
   else if (uri.indexOf('hbchannel.service/exec') >= 0) {
     var cmd = JSON.parse(payload).command; window.__execs.push(cmd);
     var out = 'ok';
-    if (cmd.indexOf('boot_id') >= 0) out = window.__bootId;
+    if (cmd.indexOf('boot_id') >= 0) out = window.__bootId + (cmd.indexOf('uptime') >= 0 ? '\n42.50 80.00' : '');
     else if (cmd.indexOf('stat -c %Y') >= 0) out = window.__listing;
     else if (cmd.indexOf('server.js') >= 0) out = 'started';
     else if (cmd.indexOf('getAppInfo') >= 0) out = window.__barInstalled ? '{"appInfo":{"folderPath":"/x"},"returnValue":true}' : '{"returnValue":false}';
@@ -42,8 +42,8 @@ window.__hidden = false;
 Object.defineProperty(document, 'hidden', { configurable: true, get: function(){ return window.__hidden; } });
 window.__setHidden = function(h){ window.__hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
 window.__relaunch = function(params){ PalmSystem.launchParams = JSON.stringify(params); document.dispatchEvent(new Event('webOSRelaunch')); };
-// monotone Uhr steuerbar (Standby simulieren)
-(function(){ var orig = performance.now.bind(performance); window.__sleepMs = 0; performance.now = function(){ return orig() - window.__sleepMs; }; })();
+// Standby simulieren: die Wanduhr springt vor, die monotone Uhr (performance.now) stand still
+(function(){ var orig = Date.now; window.__sleepMs = 0; Date.now = function(){ return orig.call(Date) + window.__sleepMs; }; })();
 """
 STATE = {"on": True, "bri": 140, "transition": 7, "ps": -1, "pl": -1,
          "seg": [{"id": 0, "start": 0, "stop": 120, "len": 120, "on": True, "bri": 255, "grp": 1, "spc": 0, "of": 0,
@@ -57,7 +57,7 @@ def check(n, c, extra=''):
     print(("OK   " if c else "FAIL ") + n + (('  → ' + str(extra)[:700]) if (extra != '' and not c) else ''))
     if not c: fails.append(n)
 
-BOOT_TOTAL = 5200   # Intro 3,5 s + Flug 1 s + Reserve
+BOOT_TOTAL = 2200   # kurz: Intro 0,8 s + Flug 0,56 s + Reserve (lang wäre 3,5 s + 1 s)
 
 async def main():
     async with async_playwright() as p:
@@ -95,7 +95,8 @@ async def main():
             title: document.getElementById('hero-title').textContent, tag: document.querySelector('#hero-tag span').textContent})""")
 
         # ---------- 1. Start-Animation ----------
-        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-A"')
+        # Lang (wie bis 1.6, wählbar)
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"bootStyle": "long"}}, boot_id='"boot-A"')
         await pg.wait_for_timeout(600)
         s1 = await st(pg)
         check("Kaltstart nach Neustart: Start-Animation läuft", s1['boot'] and s1['bootPlay'] and s1['mode'] == 'boot', s1)
@@ -110,8 +111,14 @@ async def main():
         check("keine Seitenfehler (1a)", not errs, errs)
         await ctx.close()
 
-        # Laden dauert länger: Logo hält an, bis alles bereit ist
-        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-H"', extra="""
+        # Lang, Laden dauert länger: Logo hält an, bis alles bereit ist
+        SLOW = """
+          (function(){ var orig = window.PalmServiceBridge.prototype.call;
+            window.PalmServiceBridge.prototype.call = function(uri, payload) {
+              var self = this;
+              if (uri.indexOf('getAllInputStatus') >= 0) { var a = arguments; setTimeout(function(){ orig.apply(self, a); }, 3900); return; }
+              return orig.apply(this, arguments); }; })();"""
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"bootStyle": "long"}}, boot_id='"boot-H"', extra="""
           (function(){ var orig = window.PalmServiceBridge.prototype.call;
             window.PalmServiceBridge.prototype.call = function(uri, payload) {
               var self = this;
@@ -125,6 +132,73 @@ async def main():
         check("sobald geladen: Flug beginnt", s2['exit'] or not s2['boot'], s2)
         await ctx.close()
 
+        # Kurz (Standard seit 1.7)
+        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-S"')
+        await pg.wait_for_timeout(400)
+        s1 = await st(pg)
+        short = await pg.evaluate("document.getElementById('boot').classList.contains('short')")
+        check("kurz: Start-Animation läuft (Standard)", s1['boot'] and s1['bootPlay'] and short and s1['mode'] == 'boot', s1)
+        ex = await pg.evaluate("window.__execs.slice()")
+        ib = next((i for i, c in enumerate(ex) if 'boot_id' in c), 99)
+        isy = next((i for i, c in enumerate(ex) if 'stat -c %Y' in c), 99)
+        check("Kaltstart-Prüfung zuerst, mit Systemlaufzeit", ib < isy and 'uptime' in ex[ib], ex[:3])
+        check("Web-Backend/Schalter noch nicht angefasst", not any('autoshot.on' in c or 'leiste.on' in c for c in ex), ex)
+        await pg.wait_for_timeout(650)
+        s2 = await st(pg)
+        check("kurz: nach ≈ 0,8 s Flug in die Startseite", s2['exit'] or not s2['boot'], s2)
+        await pg.wait_for_timeout(700)
+        s3 = await st(pg)
+        check("kurz: nach ≈ 1,4 s bedienbar", (not s3['boot']) and s3['mode'] == 'home' and 'quick' in s3['cls'], s3)
+        tm = await pg.evaluate("Lumen.timing.list()[0] || null")
+        check("Startzeit gemessen (Kaltstart, Systemlaufzeit)", tm and tm['kind'] == 'cold' and 700 <= tm['total'] <= 2200
+              and 40000 <= (tm.get('sys') or 0) <= 42600 and tm['anim'] > 500, tm)
+        await pg.wait_for_timeout(2700)
+        ex = await pg.evaluate("window.__execs.slice()")
+        check("nach dem Start: Schalter abgeglichen", any('autoshot.on' in c for c in ex) and any('leiste.on' in c for c in ex), ex[-6:])
+        log = [c for c in ex if 'start.log' in c]
+        check("Startzeit ins Protokoll geschrieben", len(log) == 1 and 'cold bedienbar=' in log[0] and 'tail -n 50' in log[0], log)
+        txt = await pg.evaluate("Lumen.timing.describe()")
+        check("Anzeige: letzter Kaltstart", 'Kaltstart' in txt and 'bedienbar nach' in txt and 'webOS brauchte' in txt, txt)
+        cache = await pg.evaluate("localStorage.getItem(Lumen.CACHE_KEY)")
+        check("keine Seitenfehler (1s)", not errs, errs)
+        await ctx.close()
+
+        # Kurz, ohne gespeicherten Stand, Laden dauert: höchstens 1,5 s halten
+        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-T"', extra=SLOW)
+        await pg.wait_for_timeout(1150)
+        s1 = await st(pg)
+        check("kurz, erster Start: hält kurz an", s1['boot'] and not s1['exit'], s1)
+        await pg.wait_for_timeout(800)
+        s2 = await st(pg)
+        check("kurz, erster Start: spätestens nach 1,5 s weiter", s2['exit'] or not s2['boot'], s2)
+        await ctx.close()
+
+        # Kurz, mit gespeichertem Stand: kein Warten aufs Laden
+        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-U"', extra=SLOW, local=({'lumen.cache.v1': cache} if cache else {}))
+        await pg.wait_for_timeout(1100)
+        s1 = await st(pg)
+        check("kurz, mit Stand vom letzten Mal: kein Halten", bool(cache) and (s1['exit'] or not s1['boot']), s1)
+        calls = await pg.evaluate("window.__calls.filter(c => c.indexOf('listApps') >= 0).length")
+        check("App-Liste wird erst nach dem Start abgeglichen", calls == 0, calls)
+        await pg.wait_for_timeout(2200)
+        calls = await pg.evaluate("window.__calls.filter(c => c.indexOf('listApps') >= 0).length")
+        check("… und dann abgeglichen", calls >= 1, calls)
+        await ctx.close()
+
+        # Einschalten aus dem Standby, Lumen war sichtbar: nach ≤ 0,5 s bemerkt
+        ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-W"', local={'lumen.bootid': 'boot-W'})
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("window.__sleepMs = 300000"); await pg.wait_for_timeout(700)
+        s1 = await st(pg)
+        check("Standby (sichtbar): Start-Animation nach ≤ 0,7 s", s1['boot'] and s1['bootPlay'], s1)
+        await pg.wait_for_timeout(1600)
+        tm = await pg.evaluate("Lumen.timing.list()[0] || null")
+        check("Aufwachen gemessen", tm and tm['kind'] == 'wake' and tm['detect'] <= 600 and tm['total'] <= 2300, tm)
+        txt = await pg.evaluate("Lumen.timing.describe()")
+        check("Anzeige: letztes Einschalten aus dem Standby", 'Standby' in txt, txt)
+        check("keine Seitenfehler (1w)", not errs, errs)
+        await ctx.close()
+
         ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-A"', local={'lumen.bootid': 'boot-A'})
         await pg.wait_for_timeout(500)
         s1 = await st(pg)
@@ -132,7 +206,7 @@ async def main():
         await ctx.close()
 
         ctx, pg, reqs, errs = await new_page({}, None, boot_id='"boot-B"')
-        await pg.wait_for_timeout(700)
+        await pg.wait_for_timeout(450)
         await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(450)
         s1 = await st(pg)
         check("Taste überspringt die Start-Animation", (not s1['boot']) and s1['mode'] == 'home' and s1['col'] == 0, s1)
@@ -183,6 +257,8 @@ async def main():
         s1 = await st(pg)
         check("nach dem Einschalten aus dem Standby: Start-Animation", s1['boot'] and s1['bootPlay'], s1)
         await pg.wait_for_timeout(BOOT_TOTAL)
+        tm = await pg.evaluate("Lumen.timing.list()[0] || null")
+        check("Einschalten (Rückkehr per Home) gemessen", tm and tm['kind'] == 'wake' and tm['total'] < 2500, tm)
         # frisches Bildschirmfoto der gerade gewählten App → weich überblenden
         os.makedirs(APPDIR + '/cache/shots', exist_ok=True)
         subprocess.run(['cp', os.path.join(HERE, 'fixtures', 'demo-a.jpg'), APPDIR + '/cache/shots/youtube.leanback.v4.jpg'])

@@ -5,7 +5,7 @@ Eigener Startbildschirm für gerootete LG-Fernseher mit Homebrew Channel. Er arb
 - Apps als Kacheln in einem gläsernen Dock. Die Kachelfarbe wird automatisch aus dem App-Symbol gelesen.
 - Große Vorschaukarte rechts oben als leicht gekippte Glasplatte. Sie zeigt den letzten Bildschirm der App, ein eigenes Bild, das App-Symbol oder bei HDMI das Live-Bild – pro App einstellbar.
 - Unter dem App-Namen steht eine Eigenschaft („Video“, „Musik“, „Multimedia“ …).
-- Start-Animation mit dem Lumen-Logo nach dem Einschalten. Sie verdeckt die Ladezeit: Das Logo hält an, bis Apps, Bilder und Symbole bereit sind.
+- Start-Animation mit dem Lumen-Logo nach dem Einschalten: kurz (ca. 1,4 s, Standard) oder lang (ca. 4,5 s). Die Startseite steht mit dem Stand vom letzten Mal sofort bereit, die App-Liste wird danach abgeglichen.
 - Home-Taste aus einer App: Lumen ist sofort wieder da, genau wie du es verlassen hast.
 - Eingänge (HDMI 1–4) mit eigenen Namen und Symbolen.
 - WLED-LEDs leuchten in Zonen passend zur Startseite. Bei YouTube leuchtet zum Beispiel rechts oben kräftig Rot und atmet und funkelt leicht, der Rest bleibt gedimmt.
@@ -36,7 +36,7 @@ Links stehen die Kategorien, rechts die Optionen. Bei Auswahlfeldern öffnet OK 
 |---|---|
 | Allgemein | Home-Taste (letzte Auswahl oder erste App), Source-Taste (Lumen · Eingänge, Lumen · Apps, Leiste über dem Bild), Bildschirmschoner, Version, IP des Fernsehers, Lumen neu laden |
 | Darstellung | Hintergrund (App-Farbe, 6 Lumen-Designs, eigene Bilder), Begrüßung (Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
-| Animationen | Hauptschalter. Tempo-Regler in Prozent für die App-Reihe und die Vorschaukarte (Links/Rechts, Standard 80 %). Einzeln wählbar: Start-Animation, Rückkehr mit Home, Vorschau-Wechsel (Einfliegen & Drehen, Aufsteigen, Kippen, Überblenden), Kachel-Auswahl, Zitat-Wechsel, Dauer-Effekte. Mit Vorschau zum Ausprobieren |
+| Animationen | Hauptschalter. Tempo-Regler in Prozent für die App-Reihe und die Vorschaukarte (Links/Rechts, Standard 80 %). Einzeln wählbar: Start-Animation (wann und wie lang, mit gemessener Startzeit), Rückkehr mit Home, Vorschau-Wechsel (Einfliegen & Drehen, Aufsteigen, Kippen, Überblenden), Kachel-Auswahl, Zitat-Wechsel, Dauer-Effekte. Mit Vorschau zum Ausprobieren |
 | Vorschau | Inhalt der Karte, automatische Aufnahme, Live-Bild für HDMI, alle Bilder löschen |
 | Apps | ausgeblendete Apps zurückholen, Reihenfolge zurücksetzen, App-Liste neu laden |
 | Eingänge | welche HDMI-Eingänge erscheinen |
@@ -124,6 +124,7 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
 | `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
 | `js/anim.js` | Start-Animation, Aufbau, Neustart-/Standby-Erkennung |
+| `js/timing.js` | Startzeiten messen (Anzeige in den Einstellungen, `start.log`) |
 | `js/wled.js` | Zonen, Effekte, Sichern und Wiederherstellen |
 | `js/settings.js` | Einstellungen, Auswahllisten, Regler, Kontextmenüs, Texteingabe |
 | `js/bar.js` | Schalter für die Lumen Leiste (Source über dem Bild) |
@@ -158,6 +159,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.7.0** – Schneller Start: kurze Start-Animation als Standard (lang weiter wählbar), kein Warten aufs Laden, Einschalten aus dem Standby nach höchstens 0,5 s erkannt, Hintergrundarbeit erst nach dem Start. Anpassen → Animationen zeigt die gemessene Startzeit, Protokoll in `/var/lib/webosbrew/lumen/start.log`.
 - **1.6.2** – Läuft jetzt auch auf webOS 22/23 vollständig: „Vorschau atmet“, Start- und Aufbau-Animationen sowie das Kippen zum Zeiger nutzen `transform` statt der Einzel-Eigenschaften `translate`/`rotate`/`scale` (die gibt es erst ab Chromium 104). Keine persönlichen Vorgaben mehr im Code.
 - **1.6.1** – Für neue Fernseher ohne fest eingetragenen Namen und ohne WLED-Adresse. Bestehende Einstellungen bleiben.
 - **1.6**

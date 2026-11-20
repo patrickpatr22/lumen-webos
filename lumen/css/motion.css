@@ -213,3 +213,10 @@ body.build-reveal #rows { animation: rRows 860ms var(--ease) 220ms both; }
   38% { opacity: 0.9; transform: scaleX(1); }
   100% { opacity: 0; transform: scaleX(1); }
 }
+
+/* Nach der kurzen Start-Animation baut sich die Startseite schneller auf */
+body.quick.build-reveal #bg { animation-duration: 380ms; }
+body.quick.build-reveal #top, body.quick.build-reveal #hero, body.quick.build-reveal #art, body.quick.build-reveal #rows {
+  animation-duration: 480ms;
+  animation-delay: 30ms;
+}

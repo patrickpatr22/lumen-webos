@@ -1,6 +1,7 @@
 /*
- * Lumen – Start-Animation (Intro ≈ 3,5 s, danach Halten bis alles geladen ist, dann ≈ 1 s
- * Flug in die Startseite; jede Taste überspringt sie).
+ * Lumen – Start-Animation. Lang: Intro ≈ 3,5 s, ggf. Halten bis alles geladen ist, dann ≈ 1 s
+ * Flug in die Startseite. Kurz (#boot.short, Standard, ganz unten): ≈ 0,8 s + 0,55 s.
+ * Jede Taste überspringt sie.
  *
  *   0,0 s  ein Lichtspalt öffnet sich in der Mitte
  *   0,3 s  Lichtstreifen laufen von allen Seiten zusammen, ein Orb entsteht und dreht sich
@@ -313,3 +314,28 @@
 
 /* Vor der Entscheidung (Kaltstart): nur schwarz */
 #boot.pending .boot-stage, #boot.pending .boot-rays, #boot.pending .boot-slit { display: none; }
+
+/* ---------- Kurz (Standard seit 1.7): nur die Zündung, ≈ 0,8 s + 0,55 s Flug ----------
+   Kein Lichtspalt, keine Lichtstreifen, kein Orb: Kachel und „L“ zeichnen sich sofort,
+   Lichtpunkt, Blitz und Druckwellen kommen nach 0,25 s, der Schriftzug gleich danach. */
+#boot.short.play .boot-bg::after { animation: bgIn 300ms ease both; }
+#boot.short .boot-slit, #boot.short .boot-sparks, #boot.short .boot-orbit, #boot.short .boot-line { display: none; }
+#boot.short.play .b-fill { animation: bFill 250ms ease forwards; }
+#boot.short.play .b-edge { animation: bDraw 380ms cubic-bezier(0.5, 0, 0.2, 1) forwards; }
+#boot.short.play .b-l { animation: bDrawL 360ms cubic-bezier(0.5, 0, 0.2, 1) 80ms forwards; }
+#boot.short.play .b-dot { animation: bDot 360ms var(--spring) 250ms forwards; }
+#boot.short.play .b-halo { animation: bHalo 450ms ease 260ms forwards; }
+#boot.short.play .b-sheen { animation: bSheen 420ms ease-in-out 360ms forwards; }
+#boot.short.play .boot-flash { animation: flash 400ms ease-out 250ms both; }
+#boot.short.play .boot-rays { animation: raysIn 500ms ease 250ms forwards; }
+#boot.short.play .boot-rays::before { animation: raysTurn 60s linear 250ms infinite; }
+#boot.short.play .boot-wave { animation: wave 700ms cubic-bezier(0.15, 0.7, 0.3, 1) 260ms forwards; }
+#boot.short.play .boot-wave.w2 { animation-delay: 340ms; animation-duration: 800ms; }
+#boot.short.play .boot-word span { animation: slam 380ms cubic-bezier(0.2, 0.8, 0.3, 1.15) calc(280ms + var(--d) / 2) both; }
+#boot.short.play .boot-zoom { animation: none; }
+#boot.short.exit .boot-zoom { animation: zoomIn 520ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+#boot.short.exit .boot-glow { animation: glowOut 520ms cubic-bezier(0.6, 0, 0.8, 0.2) forwards; }
+#boot.short.exit .boot-rays { animation: raysOut 480ms ease-in forwards; }
+#boot.short.exit .boot-vignette { animation: bootSkip 380ms ease 80ms forwards; }
+#boot.short.exit .boot-bg { animation: bootSkip 300ms ease 160ms forwards; }
+#boot.short.exit .boot-flash { animation: exitFlash 500ms ease forwards; }

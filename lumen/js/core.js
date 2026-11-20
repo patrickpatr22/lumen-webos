@@ -6,7 +6,7 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.6.2';
+  L.VERSION = '1.7.0';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
   L.PREF_VERSION = 16;
@@ -43,6 +43,7 @@
       anim: {
         on: true,                  // Hauptschalter
         boot: 'power',             // power (nach dem Einschalten) | always | off
+        bootStyle: 'short',        // short (≈ 1,4 s) | long (≈ 4,5 s, wie bis 1.6)
         build: 'none',             // Rückkehr mit Home: none | soft | structured | stagger
         swap: 'fly',               // Vorschau-Wechsel: fly | rise | tilt | fade | off
         select: 'pop',             // Kachel-Auswahl: pop | bounce | tilt | off
