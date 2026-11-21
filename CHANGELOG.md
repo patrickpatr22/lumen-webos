@@ -1,5 +1,33 @@
 # Änderungen
 
+## 2026-11-21 – Lumen 1.11.0: Glas überarbeitet
+
+Rückmeldung zu 1.10: zu wenig „Liquid Glass“, die Wölbung um die gewählte App im Dock wirkt wie eine
+Beule, Eingänge und Einstellungen sollen wieder in eine gemeinsame Leiste.
+
+- **Dock:** gerade Glasplatte ohne Wölbung. Die gewählte App hebt sich als Kachel ab – etwas größer,
+  mit Glanz, hellem Glasrand, weichem Schatten und einem Schein in ihrer Farbe. Mit dem Magic-Remote-
+  Zeiger kippt sie leicht zum Zeiger, das Glanzlicht wandert mit.
+- **Leiste** wie in der klassischen Ansicht: Eingänge linksbündig, TV-Einstellungen und Anpassen
+  rechtsbündig, dazwischen ein feiner Trennstrich. Die Auswahl ist eine helle Glaspille, die beim
+  Wechsel flüssig von Eintrag zu Eintrag fließt (vordere Kante läuft voraus, hintere folgt).
+- **Glas mit Spiegelungen:** neuer Shader – Fresnel-Glanz zum Rand hin, scharfe Lichtkante auf beiden
+  Diagonalen, innerer Lichtstreifen, diagonaler Glanzstreifen und Glanz oben, leichte Tönung und
+  kräftigere Farben des Hintergrunds durchs Glas. Die Lichtbrechung am Rand mit Farbsäumen bleibt.
+- **Linse am Zeiger:** Wo der Magic-Remote-Zeiger steht, liegt eine kleine Glaslinse. Sie vergrößert
+  den Hintergrund, bricht ihn zum Rand hin und hat einen Regenbogensaum (Rot, Grün und Blau werden
+  unterschiedlich stark abgelenkt). Sie folgt dem Zeiger weich, dehnt sich bei schneller Bewegung und
+  verschwindet bei Tastendruck oder nach 1,8 s Ruhe. Auf den Glasflächen leuchtet zusätzlich die Kante
+  in Zeigernähe in Regenbogenfarben auf. Technik: `backdrop-filter` mit SVG-Filter
+  (`feDisplacementMap`) – das kann nur Chromium, also auch die Web-Engine von webOS; sonst erscheint
+  eine schlichte Milchglas-Linse.
+- **Aufgeräumter:** Überzeile über dem Titel (Kategorie, „Eingang“ oder „System“), „Weitere Apps ⌄“
+  unter der Leiste; Leiste und Uhr etwas milchiger, damit die Schrift auf jedem Bild lesbar bleibt.
+- **Symbole mit eigenem Hintergrund** füllen die Kachel jetzt nahtlos (ihre äußersten Spalten werden
+  verlängert), statt an den Seiten auszublenden.
+- Tests: Leiste (Ausrichtung, Trennstrich mittig), Linse (erscheint, bunter Saum, verschwindet bei
+  Tastendruck), 270 Prüfungen.
+
 ## 2026-11-21 – Lumen 1.10.0: Darstellung „Glas“
 
 Zweite Darstellung mit eigenem Aufbau (Anpassen → Darstellung → Darstellung: „Glas – neuer Aufbau“).

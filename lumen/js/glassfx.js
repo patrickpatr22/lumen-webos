@@ -94,7 +94,7 @@
     'vec3 grade(vec3 c, vec2 px){',
     '  vec2 uv = px / u_res;',
     '  float top = (1.0 - smoothstep(0.0, 0.30, uv.y)) * 0.30;',
-    '  float bot = smoothstep(0.40, 1.0, uv.y) * 0.58;',
+    '  float bot = smoothstep(0.42, 1.0, uv.y) * 0.46;',
     '  float side = (1.0 - smoothstep(0.0, 0.62, uv.x)) * smoothstep(0.30, 0.70, uv.y) * 0.30;',
     '  float k = (1.0 - top * u_grade) * (1.0 - bot * u_grade) * (1.0 - side * u_grade);',
     '  return c * k * (1.0 - u_dim);',
@@ -106,14 +106,17 @@
     'void main(){ gl_FragColor = vec4(grade(stageCol(v_px, u_blur), v_px) + vec3(dither(v_px)), 1.0); }'
   ].join('\n');
 
+  // Glas (Version 2): wie Apples Glasmaterial aus Lichtbrechung, Milchglas, Durchscheinen/Tönung,
+  // Abdunkeln, Glanzkante und Schatten – dazu Glanzstreifen (Spiegelung) und, in Zeigernähe,
+  // Licht und Regenbogen-Schillern auf der Kante.
   var FS_GLASS = HEAD + STAGE + [
     'uniform vec4 u_r[' + MAXR + ']; uniform float u_rr[' + MAXR + ']; uniform float u_n;',
-    'uniform float u_k;',           // weiches Verschmelzen (px)
-    'uniform vec4 u_b; uniform float u_br; uniform float u_hasB; uniform float u_btint;',  // Lichttropfen
+    'uniform float u_k;',
     'uniform float u_bevel; uniform float u_refr; uniform float u_disp; uniform float u_frost;',
-    'uniform float u_tint; uniform float u_sat; uniform float u_spec; uniform float u_alpha;',
+    'uniform float u_trans; uniform vec3 u_tc; uniform float u_sat; uniform float u_dark;',
+    'uniform float u_spec; uniform float u_sheen; uniform float u_iri; uniform float u_alpha;',
     'uniform float u_shadow; uniform float u_shy; uniform float u_shb; uniform float u_blur;',
-    'uniform vec2 u_light; uniform float u_dark;',
+    'uniform vec2 u_light; uniform vec4 u_bb; uniform vec3 u_ptr;',
     'varying vec2 v_px;',
     'float sdRR(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + vec2(r); return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }',
     'float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }',
@@ -126,6 +129,7 @@
     '  return d;',
     '}',
     'vec3 look(vec2 q, float frost){ return grade(stageCol(q, max(frost, u_blur)), q); }',
+    'vec3 rainbow(float h){ return 0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }',
     'void main(){',
     '  vec2 p = v_px;',
     '  float d = field(p);',
@@ -137,35 +141,50 @@
     '  }',
     '  if (cov <= 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, sh * u_alpha); return; }',
     '  vec2 g = vec2(field(p + vec2(1.0, 0.0)) - d, field(p + vec2(0.0, 1.0)) - d);',
-    '  vec2 n = g / max(length(g), 0.0001);',           // zeigt nach außen
+    '  vec2 n = g / max(length(g), 0.0001);',                 // zeigt nach außen
     '  float inside = max(-d, 0.0);',
     '  float t = clamp(inside / u_bevel, 0.0, 1.0);',
     '  float s = 1.0 - t;',
     '  float slope = s / sqrt(max(1.0 - s * s, 0.015));',
-    '  float bend = slope / (1.0 + 0.55 * slope);',      // weich begrenzt
+    '  float bend = slope / (1.0 + 0.5 * slope);',
     '  vec2 off = n * u_refr * bend;',
-    '  float frost = u_frost * smoothstep(0.05, 0.9, t);',
+    '  float frost = u_frost * smoothstep(0.0, 0.85, t);',
     '  vec3 col;',
     '  if (bend < 0.01) col = look(p, frost);',
-    '  else {',
+    '  else {',                                              // Rot, Grün, Blau verschieden stark gebrochen
     '    col.r = look(p + off * (1.0 - u_disp), frost).r;',
     '    col.g = look(p + off, frost).g;',
     '    col.b = look(p + off * (1.0 + u_disp), frost).b;',
     '  }',
     '  float l = dot(col, vec3(0.299, 0.587, 0.114));',
-    '  col = mix(vec3(l), col, u_sat);',
-    '  col = col * (1.0 - u_dark) + vec3(u_tint) * (1.0 - l * 0.6);',
-    '  if (u_hasB > 0.5) {',
-    '    float db = sdRR(p - u_b.xy, u_b.zw, u_br);',
-    '    col = mix(col, vec3(0.97) + (col - vec3(l)) * 0.12, u_btint * (1.0 - smoothstep(-13.0, 5.0, db)));',
+    '  col = mix(vec3(l), col, u_sat);',                        // Farben dahinter leuchten kräftiger
+    '  col = mix(u_tc, col, u_trans);',                         // Tönung: wie viel scheint durch
+    '  col *= 1.0 - u_dark;',
+    '  float fres = s * s * s;',                                 // dicke Kante spiegelt mehr
+    '  col += vec3(fres * 0.22 * u_spec);',
+    '  float lit = max(dot(n, u_light), 0.0), lit2 = max(dot(n, -u_light), 0.0);',
+    '  float edge = 1.0 - smoothstep(0.0, 1.8, inside);',      // scharfe Glanzkante
+    '  col += vec3(edge * (0.26 + 0.92 * pow(lit, 1.1) + 0.62 * pow(lit2, 1.3)) * u_spec);',
+    '  float band = smoothstep(2.0, 5.0, inside) * (1.0 - smoothstep(5.0, 17.0, inside));',
+    '  col += vec3(band * (pow(lit, 2.0) * 0.22 + pow(lit2, 2.4) * 0.11) * u_spec);',
+    '  if (u_sheen > 0.0) {',                                   // Spiegelung: schräger Streifen + Glanz oben
+    '    vec2 sz = max(u_bb.zw - u_bb.xy, vec2(1.0));',
+    '    float diag = dot(p - u_bb.xy, normalize(vec2(1.0, 1.5)));',
+    '    float span = length(sz);',
+    '    float stripe = exp(-pow((diag - span * 0.32) / (span * 0.09), 2.0)) + 0.55 * exp(-pow((diag - span * 0.47) / (span * 0.035), 2.0));',
+    '    float top = 1.0 - smoothstep(0.0, 0.55, (p.y - u_bb.y) / sz.y);',
+    '    col += vec3((stripe * 0.75 + top * 0.45) * u_sheen) * smoothstep(0.0, 6.0, inside);',
     '  }',
-    // Glanz: feine helle Kante (zum Licht hin kräftig, gegenüber schwächer) und weicher Schimmer
-    '  float edge = 1.0 - smoothstep(0.0, 2.4, inside);',
-    '  float glow = 1.0 - smoothstep(0.0, u_bevel * 0.7, inside);',
-    '  float lit = max(dot(n, u_light), 0.0);',
-    '  float lit2 = max(dot(n, -u_light), 0.0);',
-    '  col += vec3(edge * (0.16 + 0.84 * pow(lit, 1.3) + 0.45 * pow(lit2, 1.6)) * u_spec);',
-    '  col += vec3(glow * glow * (pow(lit, 2.0) * 0.30 + pow(lit2, 2.4) * 0.12) * u_spec);',
+    '  if (u_ptr.z > 0.0) {',                                   // Zeiger: Licht und Regenbogen auf der Kante
+    '    vec2 dv = u_ptr.xy - p;',
+    '    float dist = length(dv);',
+    '    float fall = exp(-dist / 250.0) * u_ptr.z;',
+    '    float rimZ = 1.0 - smoothstep(0.0, 10.0, inside);',
+    '    float lp = max(dot(n, dv / max(dist, 1.0)), 0.0);',
+    '    vec3 iri = rainbow(atan(n.y, n.x) * 0.477 + dist * 0.0028);',
+    '    col += (vec3(pow(lp, 1.4) * 0.6) + iri * u_iri * (0.4 + 0.6 * lp)) * rimZ * fall;',
+    '    col += vec3(0.07 * fall) * (1.0 - rimZ);',
+    '  }',
     '  col += vec3(dither(p));',
     '  float a = cov * u_alpha;',
     '  gl_FragColor = vec4(col * a, a + sh * u_alpha * (1.0 - cov));',
@@ -421,6 +440,8 @@
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     var groups = scene.groups || [];
+    var pt = scene.ptr;
+    PTR[0] = pt ? pt.x : 0; PTR[1] = pt ? pt.y : 0; PTR[2] = pt ? pt.a : 0;
     if (groups.length) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -438,6 +459,7 @@
     return busy;
   }
 
+  var PTR = [0, 0, 0];
   function drawGroup(g, gr) {
     var rs = gr.rects || [], n = Math.min(rs.length, MAXR);
     if (!n || gr.alpha <= 0.003) return;
@@ -449,6 +471,7 @@
       rrbuf[i] = Math.min(r.r, r.w / 2, r.h / 2);
       x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
     }
+    gl.uniform4f(g.u.u_bb, x0, y0, x1, y1);
     var shb = gr.shb || 22, shy = gr.shy || 10;
     var m = Math.max(gr.k || 0, (gr.shadow ? shb * 3 + shy : 0), 4);
     x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W, x1 + m); y1 = Math.min(H, y1 + m);
@@ -458,25 +481,23 @@
     gl.uniform1fv(g.u.u_rr, rrbuf);
     gl.uniform1f(g.u.u_n, n);
     gl.uniform1f(g.u.u_k, Math.max(1, gr.k || 1));
-    var b = gr.blob;
-    gl.uniform1f(g.u.u_hasB, b ? 1 : 0);
-    if (b) {
-      gl.uniform4f(g.u.u_b, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2);
-      gl.uniform1f(g.u.u_br, Math.min(b.r, b.w / 2, b.h / 2));
-      gl.uniform1f(g.u.u_btint, gr.btint || 0);
-    }
     gl.uniform1f(g.u.u_bevel, gr.bevel || 24);
     gl.uniform1f(g.u.u_refr, gr.refr == null ? 26 : gr.refr);
-    gl.uniform1f(g.u.u_disp, gr.disp == null ? 0.12 : gr.disp);
+    gl.uniform1f(g.u.u_disp, gr.disp == null ? 0.2 : gr.disp);
     gl.uniform1f(g.u.u_frost, gr.frost == null ? 0.7 : gr.frost);
-    gl.uniform1f(g.u.u_tint, gr.tint == null ? 0.06 : gr.tint);
-    gl.uniform1f(g.u.u_sat, gr.sat == null ? 1.18 : gr.sat);
-    gl.uniform1f(g.u.u_spec, gr.spec == null ? 0.55 : gr.spec);
+    gl.uniform1f(g.u.u_trans, gr.trans == null ? 0.86 : gr.trans);
+    var tc = gr.tc || [1, 1, 1];
+    gl.uniform3f(g.u.u_tc, tc[0], tc[1], tc[2]);
+    gl.uniform1f(g.u.u_sat, gr.sat == null ? 1.3 : gr.sat);
     gl.uniform1f(g.u.u_dark, gr.dark || 0);
+    gl.uniform1f(g.u.u_spec, gr.spec == null ? 0.8 : gr.spec);
+    gl.uniform1f(g.u.u_sheen, gr.sheen || 0);
+    gl.uniform1f(g.u.u_iri, gr.iri == null ? 0.55 : gr.iri);
     gl.uniform1f(g.u.u_alpha, gr.alpha == null ? 1 : gr.alpha);
     gl.uniform1f(g.u.u_shadow, gr.shadow || 0);
     gl.uniform1f(g.u.u_shy, shy);
     gl.uniform1f(g.u.u_shb, shb);
+    gl.uniform3f(g.u.u_ptr, PTR[0], PTR[1], gr.noPtr ? 0 : PTR[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 

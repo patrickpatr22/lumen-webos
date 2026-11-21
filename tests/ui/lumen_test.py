@@ -1149,15 +1149,15 @@ async def main():
             title: document.querySelector('#gl .gl-title').textContent, meta: document.querySelector('#gl .gl-meta').textContent,
             stage: Lumen.gfx.stageKey(), page: document.getElementById('gl-page').style.transform,
             ftile: [...document.querySelectorAll('#gl-tiles .gt')].findIndex(n => n.classList.contains('f')),
-            fchip: [...document.querySelectorAll('#gl-chips .gc')].findIndex(n => n.classList.contains('f'))})""")
+            fchip: [...document.querySelectorAll('#gl-bar .gb')].findIndex(n => n.classList.contains('f'))})""")
         ctx, pg, reqs, errs = await new_page({}, GL_PREFS, listing=json.dumps(GL_LIST))
         await pg.wait_for_timeout(2000)
         g = await pg.evaluate("""({cls: document.body.className, gl: !document.getElementById('gl').hidden, rows: getComputedStyle(document.getElementById('rows')).display,
             ok: Lumen.glass.glOk(), stage: Lumen.gfx.stageKey(), tiles: document.querySelectorAll('#gl-tiles .gt').length,
-            chips: document.querySelectorAll('#gl-chips .gc').length, greet: document.getElementById('greet').parentNode.id,
+            chips: document.querySelectorAll('#gl-bar .gb').length, greet: document.getElementById('greet').parentNode.id,
             time: document.getElementById('time').parentNode.id, title: document.querySelector('#gl .gl-title').textContent,
             date: document.getElementById('date').textContent})""")
-        check("Glas: eigener Aufbau statt der klassischen Reihen (7 Apps, Kapseln)", 'layout-glass' in g['cls'] and g['gl'] and g['rows'] == 'none' and g['tiles'] == 7 and g['chips'] >= 4, g)
+        check("Glas: eigener Aufbau statt der klassischen Reihen (7 Apps, Leiste)", 'layout-glass' in g['cls'] and g['gl'] and g['rows'] == 'none' and g['tiles'] == 7 and g['chips'] >= 4, g)
         check("Glas: WebGL läuft, Bühne = eigenes Bild aus dem Web-Backend", g['ok'] and 'gl-nogl' not in g['cls'] and 'cache/backgrounds/GlasTest.jpg' in g['stage'], g)
         check("Glas: Begrüßung und Uhr in der Kopfzeile (kurzes Datum), Titel der ersten App", g['greet'] == 'gl-top' and g['time'] == 'gl-top' and g['title'] == 'YouTube' and re.match(r'^[A-Z][a-z]\., \d+\. ', g['date']), g)
         shot = _Im.open(_io.BytesIO(await pg.screenshot(clip={"x": 1200, "y": 160, "width": 400, "height": 200}))).convert("RGB")
@@ -1171,12 +1171,19 @@ async def main():
         check("Glas: rechts → Netflix gewählt, Bühne = letzter Bildschirm, „Zuletzt geöffnet“", s1['col'] == 1 and s1['ftile'] == 1 and s1['title'] == 'Netflix' and 'cache/shots/netflix.jpg' in s1['stage'] and 'Zuletzt geöffnet' in s1['meta'], s1)
         await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(700)
         s2 = await gst(pg)
-        check("Glas: runter → Kapsel der Eingänge (helles Glas), Titel = Eingang", s2['row'] == 1 and s2['fchip'] >= 0 and s2['title'].startswith('HDMI'), s2)
+        check("Glas: runter → Leiste, Eingang gewählt (helle Glaspille), Titel = Eingang", s2['row'] == 1 and s2['fchip'] >= 0 and s2['title'].startswith('HDMI'), s2)
+        bar = await pg.evaluate("""(() => { const its = [...document.querySelectorAll('#gl-bar .gb')], sep = document.querySelector('#gl-bar .gb-sep');
+            const r = n => { const b = n.getBoundingClientRect(); return [b.left, b.right]; };
+            const ins = its.filter(n => !n.classList.contains('act')).map(r), acts = its.filter(n => n.classList.contains('act')).map(r);
+            const sx = sep.getBoundingClientRect().left;
+            return {insL: ins[0][0], insR: ins[ins.length - 1][1], actL: acts[0][0], actR: acts[acts.length - 1][1], sep: sx, hidden: sep.hidden}; })()""")
+        check("Glas: Leiste – Eingänge linksbündig, Einstellungen rechtsbündig, Trennstrich mittig dazwischen",
+              bar['insL'] < 140 and bar['actR'] > 1780 and not bar['hidden'] and abs(bar['sep'] - (bar['insR'] + bar['actL']) / 2) < 4, bar)
         await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(1200)
         s3 = await gst(pg)
         check("Glas: runter → Raster (7. App), Seite rückt nach oben", s3['row'] == 0 and s3['col'] == 6 and 'translate3d' in s3['page'], s3)
-        away = await pg.evaluate("[...document.querySelectorAll('#gl-tiles .gt')].slice(0, 6).every(n => n.classList.contains('away')) && document.getElementById('gl-chips').classList.contains('away')")
-        check("Glas: im Raster verschwinden Dock und Kapseln oben", away, away)
+        away = await pg.evaluate("[...document.querySelectorAll('#gl-tiles .gt')].slice(0, 6).every(n => n.classList.contains('away')) && document.getElementById('gl-bar').classList.contains('away')")
+        check("Glas: im Raster verschwinden Dock und Leiste oben", away, away)
         await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(300); await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(2800)
         s4 = await gst(pg)
         check("Glas: zweimal hoch → zurück im Dock, Seite oben", s4['row'] == 0 and s4['col'] < 6 and (s4['page'] in ('', 'none') or abs(float((re.findall(r'(-?[\d.]+)px', s4['page']) or ['0', '0'])[1])) < 1), s4)
@@ -1184,6 +1191,45 @@ async def main():
         await pg.wait_for_timeout(500)
         s5 = await gst(pg)
         check("Glas: am Ende des Docks bleibt die Auswahl (Anstoßen statt Springen)", s5['col'] == 5, s5)
+        # Linse am Zeiger (Magic Remote): auf die Mitte der Disney+-Kachel (Symbol darunter = sichtbare Brechung)
+        lx, ly = 1103, 763
+        for i in range(8):
+            await pg.mouse.move(lx - 64 + i * 8, ly + 8 - i); await pg.wait_for_timeout(60)
+        # mit 1-px-Bewegungen wach halten, bis Übergänge fertig sind und die Linse ganz eingeblendet ist
+        # (SwiftShader schafft nur wenige Bilder pro Sekunde)
+        lop = 0
+        for k in range(28):
+            await pg.mouse.move(lx + (k % 2), ly); await pg.wait_for_timeout(250)
+            lop = await pg.evaluate("+getComputedStyle(document.getElementById('gl-lens')).opacity")
+            if k >= 6 and lop > 0.99: break
+        ln = await pg.evaluate("""({ok: Lumen.glass.lensOk(), shown: Lumen.glass.lensShown(), vis: getComputedStyle(document.getElementById('gl-lens')).visibility,
+            op: +getComputedStyle(document.getElementById('gl-lens')).opacity, bf: getComputedStyle(document.getElementById('gl-lens')).backdropFilter || '',
+            filt: !!document.getElementById('gl-lens-f'), maps: document.querySelectorAll('#gl-lens-f feDisplacementMap').length})""")
+        check("Glas: Zeiger bewegt → Linse mit SVG-Brechung (R/G/B getrennt) erscheint", ln['ok'] and ln['shown'] and ln['vis'] == 'visible' and ln['op'] > 0.99 and 'url' in ln['bf'] and ln['filt'] and ln['maps'] == 3, ln)
+        # Vorher/Nachher an derselben Stelle: nur die Brechung abschalten (Rand und Glanz der Linse bleiben)
+        await pg.mouse.move(lx, ly); await pg.wait_for_timeout(120)          # Ruhe-Uhr der Linse neu starten
+        lclip = {"x": lx - 90, "y": ly - 52, "width": 180, "height": 104}
+        on = _Im.open(_io.BytesIO(await pg.screenshot(clip=lclip))).convert("RGB")
+        await pg.evaluate("(n => { n.style.backdropFilter = 'none'; n.style.webkitBackdropFilter = 'none'; })(document.getElementById('gl-lens'))")
+        off = _Im.open(_io.BytesIO(await pg.screenshot(clip=lclip))).convert("RGB")
+        still = await pg.evaluate("Lumen.glass.lensShown()")
+        await pg.evaluate("(n => { n.style.backdropFilter = ''; n.style.webkitBackdropFilter = ''; })(document.getElementById('gl-lens'))")
+        dif = sum(abs(a - b) for pa, pb in zip(on.getdata(), off.getdata()) for a, b in zip(pa, pb)) / (lclip["width"] * lclip["height"] * 3)
+        print("     (Linse: mittlerer Unterschied durch Brechung %.2f)" % dif)
+        check("Glas: Linse bricht das Bild darunter sichtbar (Vergrößerung und Randbrechung)", still and dif > 5, [round(dif, 2), still])
+        # webOS blendet den Zeiger bei Pfeiltasten aus; Chrome lässt ihn stehen (und meldet Hover auf allem,
+        # was darunter neu erscheint) – deshalb in eine leere Ecke damit, bevor Tasten gedrückt werden
+        await pg.mouse.move(1915, 6); await pg.wait_for_timeout(150)
+        await pg.keyboard.press("ArrowLeft")
+        gone = None
+        for _ in range(40):
+            await pg.wait_for_timeout(100)
+            gone = await pg.evaluate("[Lumen.glass.lensShown(), +getComputedStyle(document.getElementById('gl-lens')).opacity, getComputedStyle(document.getElementById('gl-lens')).visibility]")
+            if not gone[0] and gone[2] == 'hidden': break
+        check("Glas: Pfeiltaste → Linse verschwindet (ganz, nicht nur durchsichtig)", not gone[0] and gone[1] < 0.05 and gone[2] == 'hidden', gone)
+        await pg.evaluate("document.dispatchEvent(new CustomEvent('cursorStateChange', {detail: {visibility: false}}))")
+        for _ in range(6): await pg.keyboard.press("ArrowRight")
+        await pg.wait_for_timeout(500)
         # OK → App starten
         n0 = len(await pg.evaluate("window.__calls"))
         await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)

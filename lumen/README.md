@@ -2,7 +2,7 @@
 
 Eigener Startbildschirm für gerootete LG-Fernseher mit Homebrew Channel. Er arbeitet mit dem Paket **tvclean** zusammen, das die Home- und Source-Taste auf Lumen umlegt.
 
-- Zwei Darstellungen: **Lumen** (klassisch) und **Glas** – eigener Aufbau mit bildschirmfüllender Bühne, Dock auf einer Glasplatte, die sich flüssig um die gewählte App wölbt, Kapseln für Eingänge, Raster aller Apps und Glas mit echter Lichtbrechung (WebGL).
+- Zwei Darstellungen: **Lumen** (klassisch) und **Glas** – eigener Aufbau mit bildschirmfüllender Bühne, Dock auf einer Glasplatte, Leiste für Eingänge (links) und Einstellungen (rechts), Raster aller Apps, Glas mit Lichtbrechung und Spiegelungen (WebGL) und einer Glaslinse mit Regenbogensaum am Magic-Remote-Zeiger.
 - Apps als Kacheln in einem gläsernen Dock. Die Kachelfarbe wird automatisch aus dem App-Symbol gelesen.
 - Große Vorschaukarte rechts oben als leicht gekippte Glasplatte. Sie zeigt den letzten Bildschirm der App, ein eigenes Bild, das App-Symbol oder bei HDMI das Live-Bild – pro App einstellbar.
 - Unter dem App-Namen steht eine Eigenschaft („Video“, „Musik“, „Multimedia“ …).
@@ -122,8 +122,8 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/core.js` | Einstellungen, Zustand, Farben, Symbole, Logo |
 | `js/data.js` | App-Liste, Symbole, Eingänge, Zwischenspeicher |
 | `js/home.js` | Startseite (klassisch): Reihen, Fokus, Karte, Magic-Remote-Effekt |
-| `js/glass.js` | Darstellung „Glas“: Aufbau, Navigation, Federn, Verschieben; Umschalten (`L.layout`) |
-| `js/glassfx.js` | Glas-Renderer (WebGL): Bühne, Lichtbrechung, Glanzlicht, weiches Verschmelzen |
+| `js/glass.js` | Darstellung „Glas“: Aufbau, Leiste, Navigation, Federn, Verschieben, Linse am Zeiger (SVG-Filter); Umschalten (`L.layout`) |
+| `js/glassfx.js` | Glas-Renderer (WebGL): Bühne, Lichtbrechung, Spiegelungen, Zeigerlicht mit Regenbogenkante, weiches Verschmelzen |
 | `js/glassbg.js` | Lumen-Designs und App-Farbe als Leinwand für die Bühne |
 | `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
 | `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
@@ -164,6 +164,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.11.0** – Glas überarbeitet: gerades Dock ohne Wölbung, gewählte App als Kachel mit Glanz und Schein, Leiste mit Eingängen links und Einstellungen rechts (Trennstrich), Glas mit Spiegelungen, Glaslinse am Zeiger mit Regenbogensaum, Symbole mit eigenem Hintergrund nahtlos.
 - **1.10.0** – Darstellung „Glas“: eigener Aufbau mit Bühne, Dock auf Glas mit flüssiger Wölbung, Kapseln, Raster und Glas mit echter Lichtbrechung (WebGL). Hintergrund-Upload über das Web-Backend wird vorab zugeschnitten.
 - **1.9.2** – Startseiten-Modus hält Lumen zusätzlich zur LG-Startseite im Speicher, damit man beim Einschalten nicht mehr kurz die LG-Startseite sieht (tvclean Update 12).
 - **1.9.1** – Startseiten-Modus: genauer Grund unter dem Schalter, wenn etwas nicht klappt; braucht tvclean Update 11 (trägt den Modus richtig ein und prüft ihn direkt bei webOS).
