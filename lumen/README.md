@@ -2,6 +2,7 @@
 
 Eigener Startbildschirm für gerootete LG-Fernseher mit Homebrew Channel. Er arbeitet mit dem Paket **tvclean** zusammen, das die Home- und Source-Taste auf Lumen umlegt.
 
+- Zwei Darstellungen: **Lumen** (klassisch) und **Glas** – eigener Aufbau mit bildschirmfüllender Bühne, Dock auf einer Glasplatte, die sich flüssig um die gewählte App wölbt, Kapseln für Eingänge, Raster aller Apps und Glas mit echter Lichtbrechung (WebGL).
 - Apps als Kacheln in einem gläsernen Dock. Die Kachelfarbe wird automatisch aus dem App-Symbol gelesen.
 - Große Vorschaukarte rechts oben als leicht gekippte Glasplatte. Sie zeigt den letzten Bildschirm der App, ein eigenes Bild, das App-Symbol oder bei HDMI das Live-Bild – pro App einstellbar.
 - Unter dem App-Namen steht eine Eigenschaft („Video“, „Musik“, „Multimedia“ …).
@@ -35,7 +36,7 @@ Links stehen die Kategorien, rechts die Optionen. Bei Auswahlfeldern öffnet OK 
 | Kategorie | Inhalt |
 |---|---|
 | Allgemein | Home-Taste (letzte Auswahl oder erste App), Source-Taste (Lumen · Eingänge, Lumen · Apps, Leiste über dem Bild), Bildschirmschoner, Version, IP des Fernsehers, Lumen neu laden |
-| Darstellung | Hintergrund (App-Farbe, 6 Lumen-Designs, eigene Bilder), Begrüßung (Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
+| Darstellung | Aufbau (Lumen klassisch oder Glas; bei Glas: Bühne und Glas-Stärke), Hintergrund (App-Farbe, 6 Lumen-Designs, eigene Bilder; Adresse zum Hochladen), Begrüßung (Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
 | Animationen | Hauptschalter. Tempo-Regler in Prozent für die App-Reihe und die Vorschaukarte (Links/Rechts, Standard 80 %). Einzeln wählbar: Start-Animation (wann und wie lang, mit gemessener Startzeit), Rückkehr mit Home, Vorschau-Wechsel (Einfliegen & Drehen, Aufsteigen, Kippen, Überblenden), Kachel-Auswahl, Zitat-Wechsel, Dauer-Effekte. Mit Vorschau zum Ausprobieren |
 | Vorschau | Inhalt der Karte, automatische Aufnahme, Live-Bild für HDMI, alle Bilder löschen |
 | Apps | ausgeblendete Apps zurückholen, Reihenfolge zurücksetzen, App-Liste neu laden |
@@ -120,7 +121,10 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/luna.js` | Zugriff auf den webOS-Bus und den Homebrew-Channel-Dienst |
 | `js/core.js` | Einstellungen, Zustand, Farben, Symbole, Logo |
 | `js/data.js` | App-Liste, Symbole, Eingänge, Zwischenspeicher |
-| `js/home.js` | Startseite: Reihen, Fokus, Karte, Magic-Remote-Effekt |
+| `js/home.js` | Startseite (klassisch): Reihen, Fokus, Karte, Magic-Remote-Effekt |
+| `js/glass.js` | Darstellung „Glas“: Aufbau, Navigation, Federn, Verschieben; Umschalten (`L.layout`) |
+| `js/glassfx.js` | Glas-Renderer (WebGL): Bühne, Lichtbrechung, Glanzlicht, weiches Verschmelzen |
+| `js/glassbg.js` | Lumen-Designs und App-Farbe als Leinwand für die Bühne |
 | `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
 | `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
 | `js/anim.js` | Start-Animation, Aufbau, Neustart-/Standby-Erkennung |
@@ -131,7 +135,7 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/bar.js` | Schalter für die Lumen Leiste (Source über dem Bild) |
 | `js/backend.js`, `backend/` | Web-Backend |
 | `js/main.js` | Start, Tasten, Sichtbarkeit, Bildschirmschoner |
-| `css/*.css` | `base`, `home`, `motion`, `settings`, `boot` |
+| `css/*.css` | `base`, `home`, `motion`, `settings`, `glass`, `boot` |
 
 Alle Animationen nutzen nur `transform`/`opacity` bzw. `translate`/`rotate`/`scale`. Beim Durchklicken verteilt Lumen die Arbeit auf mehrere Bilder:
 
@@ -160,6 +164,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.10.0** – Darstellung „Glas“: eigener Aufbau mit Bühne, Dock auf Glas mit flüssiger Wölbung, Kapseln, Raster und Glas mit echter Lichtbrechung (WebGL). Hintergrund-Upload über das Web-Backend wird vorab zugeschnitten.
 - **1.9.2** – Startseiten-Modus hält Lumen zusätzlich zur LG-Startseite im Speicher, damit man beim Einschalten nicht mehr kurz die LG-Startseite sieht (tvclean Update 12).
 - **1.9.1** – Startseiten-Modus: genauer Grund unter dem Schalter, wenn etwas nicht klappt; braucht tvclean Update 11 (trägt den Modus richtig ein und prüft ihn direkt bei webOS).
 - **1.9.0** – Apps deinstallieren (lange drücken → Deinstallieren …). Schalter „Lumen als Startseite von webOS“ (Anpassen → Allgemein → System, mit tvclean Update 10): webOS beendet Lumen dann nicht mehr im Hintergrund und lädt es beim Hochfahren vor. appinfo wie eine Startseite (supportQuickStart, ohne Splash).

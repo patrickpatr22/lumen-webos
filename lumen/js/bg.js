@@ -50,6 +50,7 @@
       if (b) layer.style.backgroundImage = 'url("' + b.src + '")';
       else document.body.dataset.bg = 'accent';
     }
+    if (L.home && L.home.onBg) L.home.onBg();      // Darstellung „Glas“: Bühne neu
   }
 
   // Auswahl am Fernseher: merken und für das Web-Backend in ui.json schreiben

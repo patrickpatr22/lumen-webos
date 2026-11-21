@@ -71,16 +71,36 @@
   }
 
   function rowsLook() {
-    var p = L.prefs, rows = [
+    var p = L.prefs, glass = L.layout.current() === 'glass', rows = [
+      { t: 'head', label: 'Aufbau' },
+      { t: 'select', label: 'Darstellung', opts: [['classic', 'Lumen (klassisch)'], ['glass', 'Glas – neuer Aufbau']],
+        get: function () { return L.layout.current(); }, set: function (v) { L.layout.set(v); } }
+    ];
+    if (glass) {
+      rows.push(
+        { t: 'select', label: 'Bühne', opts: [['app', 'Bild der App, sonst Hintergrund'], ['wall', 'Immer der Hintergrund']],
+          get: function () { return p.glass.stage; }, set: function (v) { p.glass.stage = v; L.home.refreshInfo(); } },
+        { t: 'select', label: 'Glas', opts: [['clear', 'Klar – kräftige Lichtbrechung'], ['regular', 'Ausgewogen'], ['frosted', 'Matt – ruhiger']],
+          get: function () { return p.glass.look; }, set: function (v) { p.glass.look = v; L.home.relayout(); } },
+        { t: 'note', label: L.glass.glOk()
+          ? 'Das Glas bricht Licht und Hintergrund wie echtes Glas. Bild der App: der letzte Bildschirm (Home-Taste) oder ein eigenes Bild aus dem Web-Backend. Apps verschieben: OK lange drücken → Verschieben.'
+          : 'Dieser Fernseher stellt kein WebGL bereit – das Glas erscheint ohne Lichtbrechung.' }
+      );
+    }
+    rows.push(
       { t: 'head', label: 'Hintergrund' },
       { t: 'select', label: 'Hintergrund', opts: L.bg.options(),
         get: function () { return L.bg.current(); }, set: function (v) { L.bg.set(v); } },
-      { t: 'note', label: S.bgImages.length ? 'Eigene Bilder verwaltest du im Web-Backend.'
-        : 'Eigene Bilder: im Web-Backend unter „Hintergründe“ hochladen, dann erscheinen sie hier.' },
+      { t: 'info', label: 'Eigenes Bild hochladen', value: p.backend.on ? (backendState.url || '…') : 'Web-Backend ist aus' },
+      p.backend.on ? { t: 'note', label: 'Am Handy oder PC im selben WLAN diese Adresse öffnen → „Hintergrund“ → Bild hochladen. Es wird dort schon passend verkleinert und erscheint dann oben in der Liste.' }
+        : { t: 'action', label: 'Web-Backend einschalten', run: function () {
+          p.backend.on = true; save(); backendState = { text: 'startet …', url: '' };
+          L.backend.start().then(updateWeb).then(function () { if (G.open) rerenderKeep(); });
+        } },
       { t: 'head', label: 'Begrüßung' },
       { t: 'select', label: 'Begrüßung', opts: [['classic', 'Klassisch'], ['quotes', 'Meme-Zitate'], ['off', 'Aus']],
         get: function () { return p.greet; }, set: function (v) { p.greet = v; L.greet.next(); } }
-    ];
+    );
     if (p.greet === 'classic') {
       rows.push({ t: 'text', label: 'Name', get: function () { return p.name; },
         title: 'Dein Name', sub: 'Für die Begrüßung · leer lassen für ohne Namen',
@@ -291,6 +311,8 @@
     return L.backend.status().then(function (st) {
       backendState = st;
       if (G.open && CATS[G.cat].id === 'web' && !G.stack.length) renderMain();
+      else if (G.open && CATS[G.cat].id === 'look' && !G.stack.length && G.area === 'main') rerenderKeep();
+      else if (G.open && CATS[G.cat].id === 'look' && !G.stack.length) renderMain();
     });
   }
 
@@ -317,6 +339,7 @@
     dom.set.classList.remove('in');
     void dom.set.offsetWidth;
     dom.set.classList.add('in');
+    if (L.home.overlay) L.home.overlay(dom.set.querySelector('.set-panel'), 'settings');
     L.home.magReset(true);
     // Infos nachladen (IP, Backend-Status)
     L.backend.tvIp().then(function (ip) { tvIp = ip || 'unbekannt'; if (G.open && CATS[G.cat].id === 'general') renderMain(); });
@@ -328,6 +351,7 @@
     G.open = false;
     dom.set.hidden = true;
     S.mode = 'home';
+    if (L.home.overlay) L.home.overlay(null);
     L.main.bumpIdle();
   }
 
@@ -686,6 +710,7 @@
     dom.sheet.hidden = false;
     SH.focus = clamp(focus || 0, 0, entries.length - 1);
     paintSheet();
+    if (L.home.overlay && !G.open) L.home.overlay(dom.sheet.querySelector('.sheet-card'), 'sheet');
   }
   function paintSheet() { SH.nodes.forEach(function (n, i) { n.classList.toggle('is-focused', i === SH.focus); }); }
   function sheetActivate() {
@@ -702,6 +727,7 @@
     closePop();
     dom.sheet.hidden = true;
     if (S.mode === 'sheet') S.mode = 'home';
+    if (L.home.overlay && !G.open) L.home.overlay(null);
   }
   function sheetKey(k, back) {
     var KEY = L.KEY;
@@ -714,17 +740,21 @@
   function openAppMenu(app, focusLabel) {
     var list = S.rows[0].items, i = list.indexOf(app);
     var pv = S.previews[app.id] || {};
-    var entries = [];
-    if (i > 0) entries.push({ label: 'Nach links verschieben', keep: true, run: function () { moveApp(app, -1); } });
-    if (i < list.length - 1) entries.push({ label: 'Nach rechts verschieben', keep: true, run: function () { moveApp(app, 1); } });
-    entries.push({ label: 'Inhalt der Karte', opts: L.preview.CONTENT_OPTS,
+    var entries = [], glass = !!L.home.startMove;
+    if (glass) {
+      if (list.length > 1) entries.push({ label: 'Verschieben', run: function () { L.home.startMove(app); } });
+    } else {
+      if (i > 0) entries.push({ label: 'Nach links verschieben', keep: true, run: function () { moveApp(app, -1); } });
+      if (i < list.length - 1) entries.push({ label: 'Nach rechts verschieben', keep: true, run: function () { moveApp(app, 1); } });
+    }
+    entries.push({ label: glass ? 'Bild auf der Bühne' : 'Inhalt der Karte', opts: L.preview.CONTENT_OPTS,
       get: function () { return L.preview.contentOf(app.id); },
       set: function (v) {
         L.preview.setTile(app.id, { content: v });
         L.home.updateArt(L.home.currentItem(), true, false, true);
         var miss = (v === 'custom' && !pv.custom) || (v === 'shot' && !pv.shot);
         if (miss) L.toast(v === 'custom' ? 'Noch kein eigenes Bild – hochladen im Web-Backend' : 'Noch kein Bildschirmfoto – App öffnen und mit Home verlassen');
-        openAppMenu(app, 'Inhalt der Karte');
+        openAppMenu(app, glass ? 'Bild auf der Bühne' : 'Inhalt der Karte');
       } });
     if (pv.shot) {
       entries.push({ label: pv.pinned ? 'Bildschirmfoto freigeben' : 'Bildschirmfoto festhalten', run: function () {

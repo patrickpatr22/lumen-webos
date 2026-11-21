@@ -6,7 +6,7 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.9.2';
+  L.VERSION = '1.10.0';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
   L.PREF_VERSION = 16;
@@ -61,6 +61,8 @@
         start: 'bm', dir: 'cw', counts: null
       },
       backend: { on: false },
+      layout: 'classic',           // Darstellung: classic (Lumen) | glass (Glas, eigener Aufbau)
+      glass: { stage: 'app', look: 'regular' },   // Bühne: app | wall · Glas: clear | regular | frosted
       bg: 'accent',                // Hintergrund: accent | design:<id> | image:<datei>
       bgStamp: 0,                  // wann zuletzt gewählt (Abgleich mit dem Web-Backend)
       pv: L.PREF_VERSION

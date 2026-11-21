@@ -76,8 +76,8 @@
 
   <h2>Hintergrund</h2>
   <div class="bgs" id="bgs"></div>
-  <div class="btns" style="padding-left:0"><label class="btn">Eigenes Bild hochladen<input type="file" id="bgup" accept="image/jpeg,image/png" multiple></label></div>
-  <p class="note" style="margin-top:6px">Klick auf eine Kachel macht sie zum Hintergrund von Lumen. Eigene Bilder: JPEG oder PNG, am besten 1920×1080, max. 12 MB.</p>
+  <div class="btns" style="padding-left:0"><label class="btn">Eigenes Bild hochladen<input type="file" id="bgup" accept="image/*" multiple></label></div>
+  <p class="note" style="margin-top:6px">Klick auf eine Kachel macht sie zum Hintergrund von Lumen. Eigene Fotos werden vor dem Hochladen auf 1920×1080 zugeschnitten und verkleinert – ein einzelnes Bild wird gleich als Hintergrund gewählt.</p>
 
   <h2>Apps</h2>
   <div class="grid" id="apps"></div>
@@ -187,16 +187,49 @@
       });
     });
   }
+  // Foto im Browser auf 1920×1080 bringen (Mitte, wie Lumen es zeigt) – spart dem Fernseher das Auspacken
+  // riesiger Handyfotos. Klappt das nicht (z. B. HEIC außerhalb von Safari), geht die Datei unverändert.
+  function prepare(file) {
+    return new Promise(function (res) {
+      var url, img = new Image();
+      try { url = URL.createObjectURL(file); } catch (e) { return res(file); }
+      img.onload = function () {
+        try {
+          var W = 1920, H = 1080, iw = img.naturalWidth, ih = img.naturalHeight;
+          if (!iw || !ih) { URL.revokeObjectURL(url); return res(file); }
+          var s = Math.min(1, Math.max(W / iw, H / ih));
+          var cw = Math.round(Math.min(iw * s, W)), ch = Math.round(Math.min(ih * s, H));
+          var sw = cw / s, sh = ch / s;
+          var c = document.createElement('canvas');
+          c.width = cw; c.height = ch;
+          c.getContext('2d').drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, cw, ch);
+          c.toBlob(function (b) { URL.revokeObjectURL(url); res(b && b.size ? b : file); }, 'image/jpeg', 0.9);
+        } catch (e) { URL.revokeObjectURL(url); res(file); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); res(file); };
+      img.src = url;
+    });
+  }
   document.getElementById('bgup').addEventListener('change', function () {
-    var files = Array.prototype.slice.call(this.files || []);
+    var files = Array.prototype.slice.call(this.files || []), last = null;
     this.value = '';
-    toast('Wird hochgeladen …');
+    if (!files.length) return;
+    toast('Wird vorbereitet …');
     files.reduce(function (p, f) {
-      return p.then(function () {
-        return fetch('/api/background/' + encodeURIComponent(f.name), { method: 'PUT', body: f }).then(function (r) { return r.json(); })
-          .then(function (j) { if (!j.ok) toast(j.error || 'Fehler'); });
+      return p.then(function () { return prepare(f); }).then(function (blob) {
+        toast('Wird hochgeladen …');
+        var name = f.name.replace(/\.[A-Za-z0-9]+$/, '') + '.jpg';
+        return fetch('/api/background/' + encodeURIComponent(name), { method: 'PUT', body: blob }).then(function (r) { return r.json(); })
+          .then(function (j) { if (!j.ok) toast(j.error || 'Fehler'); else last = j.file; });
       });
-    }, Promise.resolve()).then(function () { toast('Hochgeladen'); load(); });
+    }, Promise.resolve()).then(function () {
+      if (files.length === 1 && last) {
+        return fetch('/api/ui', { method: 'PUT', body: JSON.stringify({ bg: 'image:' + last }) }).then(function () {
+          toast('Hochgeladen – ist jetzt der Hintergrund von Lumen');
+        });
+      }
+      toast('Hochgeladen');
+    }).then(load, function () { toast('Hochladen fehlgeschlagen'); load(); });
   });
 
   function upload(id, file) {

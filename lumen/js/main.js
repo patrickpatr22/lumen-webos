@@ -25,7 +25,9 @@
     lastTime = time;
     el.clock.textContent = time;
     el.saverClock.textContent = time;
-    el.date.textContent = L.WEEKDAYS[d.getDay()] + ', ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()];
+    el.date.textContent = L.prefs.layout === 'glass'
+      ? L.WEEKDAYS[d.getDay()].slice(0, 2) + '., ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()].slice(0, 3) + (L.MONTHS[d.getMonth()].length > 4 ? '.' : '')
+      : L.WEEKDAYS[d.getDay()] + ', ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()];
     clockFlip = !clockFlip;
     el.clock.classList.remove(clockFlip ? 'tick-b' : 'tick-a');
     el.clock.classList.add(clockFlip ? 'tick-a' : 'tick-b');
@@ -305,6 +307,7 @@
     // Hintergrund frei). Das kurze Anhalten der Dauer-Animationen (1.8.0/1.8.1) hat nichts
     // gebracht – das Wiederanlaufen kostete auf dem Fernseher selbst einen Ruckler (352 ms).
     S.returnAt = Date.now();
+    if (L.home.onVisible) L.home.onVisible();
     // Startet Lumen unsichtbar und wird dann gezeigt (frischer Start), ist das keine Rückkehr
     if (L.timing && S.hiddenAt) L.timing.watchReturn(Date.now() - S.hiddenAt);
     // Kurz warten: kommt gleich ein webOSRelaunch (Home/Source), übernimmt der
@@ -314,8 +317,8 @@
 
   // Bereit, wenn die sichtbaren Symbole und das Bild der Karte dekodiert sind
   function decodeVisible() {
-    var imgs = (S.nodes[0] || []).slice(0, 7).map(function (t) { return t.querySelector('img.tile-icon'); })
-      .filter(Boolean);
+    var imgs = L.home.visibleImages ? L.home.visibleImages()
+      : (S.nodes[0] || []).slice(0, 7).map(function (t) { return t.querySelector('img.tile-icon'); }).filter(Boolean);
     return Promise.all(imgs.map(function (i) {
       return (i.decode ? i.decode() : Promise.resolve()).catch(function () {});
     })).then(function () { return L.preview.prepare(L.home.currentItem(), 2500); });
@@ -343,6 +346,7 @@
 
     tick();
     setInterval(tick, 5000);
+    L.layout.apply(true);            // Darstellung (Lumen oder Glas) – setzt L.home
     L.data.rebuild();
     L.home.renderRows();
     S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };
@@ -413,6 +417,7 @@
     });
   }
 
-  L.main = { bumpIdle: bumpIdle, applyTheme: applyTheme, replayBoot: replayBoot, startSaver: startSaver, decodeVisible: decodeVisible };
+  L.main = { bumpIdle: bumpIdle, applyTheme: applyTheme, replayBoot: replayBoot, startSaver: startSaver, decodeVisible: decodeVisible,
+    tick: function () { lastTime = ''; tick(); } };
   init();
 })(window.Lumen);

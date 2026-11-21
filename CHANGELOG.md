@@ -1,5 +1,40 @@
 # Änderungen
 
+## 2026-11-21 – Lumen 1.10.0: Darstellung „Glas“
+
+Zweite Darstellung mit eigenem Aufbau (Anpassen → Darstellung → Darstellung: „Glas – neuer Aufbau“).
+Die klassische Ansicht bleibt unverändert und ist weiter Standard.
+
+- **Bühne:** bildschirmfüllend das Bild der gewählten App (letzter Bildschirm oder eigenes Bild aus
+  dem Web-Backend), sonst dein Hintergrund (eigenes Bild, Lumen-Design oder App-Farbe). Links darüber
+  Name, Eigenschaft und „Zuletzt geöffnet vor …“.
+- **Dock:** die ersten sechs Apps auf einer Glasplatte. Um die gewählte App wölbt sich die Platte; beim
+  Weiterblättern läuft die führende Kante voraus und die hintere folgt – die Wölbung fließt wie ein
+  Tropfen mit.
+- **Kapseln** für Eingänge, TV-Einstellungen und Anpassen; die gewählte wird zu hellem Glas, ein
+  Lichttropfen fließt beim Wechsel von Kapsel zu Kapsel.
+- **Raster** aller weiteren Apps in Reihen zu sechst; beim Hineinblättern rückt die Seite nach oben, die
+  Bühne wird weich und dunkler, oben laufende Reihen blenden aus.
+- **Uhr** als Glaskapsel oben rechts (kurzes Datum), Begrüßung oben links.
+- **Verschieben** wie gewohnt per OK lange drücken → „Verschieben“: die Kachel wackelt, die Pfeiltasten
+  tragen sie durch Dock und Raster, OK legt ab.
+- **Einstellungen und Menüs** liegen auf einer großen Glasplatte über der weichgezeichneten Bühne.
+- **Glas (WebGL):** echte Lichtbrechung statt Transparenz – die Oberfläche fällt zum Rand rund ab, dort
+  wird der Blick nach außen abgelenkt (was neben der Fläche liegt, wird hineingezogen), mit feinen
+  Farbsäumen, leichtem Milchglas in der Mitte, Glanzlicht auf der Kante zum Licht hin und weichem
+  Schatten. Flächen fließen über „smooth union“ ineinander. Gezeichnet wird nur bei Bewegung; ein
+  Leistungswächter senkt die interne Auflösung, wenn der Fernseher keine ~40 Bilder/s schafft.
+  Kontextverlust (webOS gibt die Grafik frei) wird abgefangen. Ohne WebGL: ruhige halbtransparente
+  Flächen. Wahlweise Glas „Klar“, „Ausgewogen“ oder „Matt“; Bühne „Bild der App“ oder „Immer der
+  Hintergrund“.
+- **Hintergrund hochladen:** Darstellung zeigt die Adresse des Web-Backends bzw. schaltet es ein. Das
+  Web-Backend schneidet Fotos vor dem Hochladen im Browser auf 1920×1080 zu (spart dem Fernseher das
+  Auspacken riesiger Handyfotos) und wählt ein einzelnes Bild gleich als Hintergrund.
+- Neue Dateien: `js/glass.js` (Aufbau, Navigation, Federn), `js/glassfx.js` (WebGL-Renderer),
+  `js/glassbg.js` (Designs/App-Farbe als Leinwand), `css/glass.css`.
+- Tests: Glas-Darstellung mit WebGL (SwiftShader) und ohne, Navigation, Verschieben, Umschalten,
+  Kontextverlust, Hintergründe (266 Prüfungen).
+
 ## 2026-11-21 – Lumen 1.9.2, tvclean Update 12: LG-Startseite bleibt bereit
 
 Vom Testgerät: Seit dem Startseiten-Modus sah man beim Einschalten 2–3 s die LG-Startseite, vorher gar

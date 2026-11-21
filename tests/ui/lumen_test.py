@@ -78,6 +78,8 @@ INFO = {"name": "TV-LEDs", "leds": {"count": 120, "maxseg": 16}, "ver": "0.15.0"
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Allow-Headers": "*"}
 
 fails = []
+def JSON_ORDER_OK(order, items):
+    return list(order) == list(items)
 def check(n, c, extra=''):
     print(("OK   " if c else "FAIL ") + n + (('  → ' + str(extra)[:700]) if (extra != '' and not c) else ''))
     if not c: fails.append(n)
@@ -88,7 +90,7 @@ BOOT_TOTAL = 2200   # kurz: Intro 0,8 s + Flug 0,56 s + Reserve (lang wäre 3,5 
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(channel="chrome", args=["--allow-file-access-from-files"])
+        b = await p.chromium.launch(channel="chrome", args=["--allow-file-access-from-files", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
 
         async def new_page(params=None, prefs=None, boot_id='"boot-1"', listing='""', local=None, wled=None, extra=''):
             ctx = await b.new_context(viewport={"width": 1920, "height": 1080})
@@ -643,9 +645,11 @@ async def main():
         ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}})
         await pg.wait_for_timeout(1400)
         await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(300)
-        await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+        # Zeilen: Darstellung · Hintergrund · Eigenes Bild hochladen · Web-Backend einschalten · Begrüßung
+        await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
         await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
-        await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+        for _ in range(3): await pg.keyboard.press("ArrowDown")
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
         await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(2200)
         g = await pg.evaluate("({theme: document.body.dataset.theme, bg: document.body.dataset.bg, layer: document.getElementById('bg-image').className, pref: Lumen.prefs.bg, mode: Lumen.prefs.greet, text: document.getElementById('greet').textContent, quote: document.getElementById('greet').classList.contains('quote'), ui: window.__execs.filter(c => c.indexOf('ui.json') >= 0 && c.indexOf('printf') >= 0).pop() || ''})")
         check("Hintergrund „Polarlicht“ + Meme-Zitate", g['theme'] == 'glas' and g['bg'] == 'design' and g['layer'] == 'bgd-aurora' and g['pref'] == 'design:aurora' and g['mode'] == 'quotes' and g['quote'] and g['text'].startswith('„'), g)
@@ -1129,6 +1133,135 @@ async def main():
         s1 = await pst()
         check("Source während der Schnelleinstellungen: wechselt zur Leiste", s1['bar'] and not s1['in'], s1)
         check("keine Seitenfehler (Umschalten)", not lerrs, lerrs)
+        await ctx.close()
+
+        # ---------- 12. Darstellung „Glas“ ----------
+        from PIL import Image as _Im
+        import io as _io
+        for sub, name, col in (("backgrounds", "GlasTest.jpg", (40, 70, 160)), ("shots", "netflix.jpg", (180, 40, 40))):
+            os.makedirs(os.path.join(APPDIR, "cache", sub), exist_ok=True)
+            im = _Im.new("RGB", (640, 360), col)
+            for x in range(0, 640, 40): im.paste((255, 255, 255), (x, 0, x + 6, 360))
+            im.save(os.path.join(APPDIR, "cache", sub, name), quality=90)
+        GL_LIST = "backgrounds/GlasTest.jpg 1700000000\nshots/netflix.jpg 1700000500\n@@tiles\n{}\n@@ui\n{}\nend"
+        GL_PREFS = {"anim": {"boot": "off"}, "layout": "glass", "bg": "image:GlasTest.jpg", "bgStamp": 1}
+        gst = lambda pg: pg.evaluate("""({cls: document.body.className, row: Lumen.S.focus.row, col: Lumen.S.focus.col,
+            title: document.querySelector('#gl .gl-title').textContent, meta: document.querySelector('#gl .gl-meta').textContent,
+            stage: Lumen.gfx.stageKey(), page: document.getElementById('gl-page').style.transform,
+            ftile: [...document.querySelectorAll('#gl-tiles .gt')].findIndex(n => n.classList.contains('f')),
+            fchip: [...document.querySelectorAll('#gl-chips .gc')].findIndex(n => n.classList.contains('f'))})""")
+        ctx, pg, reqs, errs = await new_page({}, GL_PREFS, listing=json.dumps(GL_LIST))
+        await pg.wait_for_timeout(2000)
+        g = await pg.evaluate("""({cls: document.body.className, gl: !document.getElementById('gl').hidden, rows: getComputedStyle(document.getElementById('rows')).display,
+            ok: Lumen.glass.glOk(), stage: Lumen.gfx.stageKey(), tiles: document.querySelectorAll('#gl-tiles .gt').length,
+            chips: document.querySelectorAll('#gl-chips .gc').length, greet: document.getElementById('greet').parentNode.id,
+            time: document.getElementById('time').parentNode.id, title: document.querySelector('#gl .gl-title').textContent,
+            date: document.getElementById('date').textContent})""")
+        check("Glas: eigener Aufbau statt der klassischen Reihen (7 Apps, Kapseln)", 'layout-glass' in g['cls'] and g['gl'] and g['rows'] == 'none' and g['tiles'] == 7 and g['chips'] >= 4, g)
+        check("Glas: WebGL läuft, Bühne = eigenes Bild aus dem Web-Backend", g['ok'] and 'gl-nogl' not in g['cls'] and 'cache/backgrounds/GlasTest.jpg' in g['stage'], g)
+        check("Glas: Begrüßung und Uhr in der Kopfzeile (kurzes Datum), Titel der ersten App", g['greet'] == 'gl-top' and g['time'] == 'gl-top' and g['title'] == 'YouTube' and re.match(r'^[A-Z][a-z]\., \d+\. ', g['date']), g)
+        shot = _Im.open(_io.BytesIO(await pg.screenshot(clip={"x": 1200, "y": 160, "width": 400, "height": 200}))).convert("RGB")
+        px = list(shot.getdata()); avg = [sum(c[i] for c in px) / len(px) for i in range(3)]
+        check("Glas: Bühne ist wirklich gezeichnet (Bildfarbe sichtbar)", avg[2] > avg[0] + 20 and avg[2] > 60, avg)
+        plate = _Im.open(_io.BytesIO(await pg.screenshot(clip={"x": 70, "y": 660, "width": 60, "height": 240}))).convert("L")
+        hist = plate.getextrema()
+        check("Glas: Dockplatte mit heller Kante (Glanzlicht)", hist[1] > 150, hist)
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(2200)
+        s1 = await gst(pg)
+        check("Glas: rechts → Netflix gewählt, Bühne = letzter Bildschirm, „Zuletzt geöffnet“", s1['col'] == 1 and s1['ftile'] == 1 and s1['title'] == 'Netflix' and 'cache/shots/netflix.jpg' in s1['stage'] and 'Zuletzt geöffnet' in s1['meta'], s1)
+        await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(700)
+        s2 = await gst(pg)
+        check("Glas: runter → Kapsel der Eingänge (helles Glas), Titel = Eingang", s2['row'] == 1 and s2['fchip'] >= 0 and s2['title'].startswith('HDMI'), s2)
+        await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(1200)
+        s3 = await gst(pg)
+        check("Glas: runter → Raster (7. App), Seite rückt nach oben", s3['row'] == 0 and s3['col'] == 6 and 'translate3d' in s3['page'], s3)
+        away = await pg.evaluate("[...document.querySelectorAll('#gl-tiles .gt')].slice(0, 6).every(n => n.classList.contains('away')) && document.getElementById('gl-chips').classList.contains('away')")
+        check("Glas: im Raster verschwinden Dock und Kapseln oben", away, away)
+        await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(300); await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(2800)
+        s4 = await gst(pg)
+        check("Glas: zweimal hoch → zurück im Dock, Seite oben", s4['row'] == 0 and s4['col'] < 6 and (s4['page'] in ('', 'none') or abs(float((re.findall(r'(-?[\d.]+)px', s4['page']) or ['0', '0'])[1])) < 1), s4)
+        await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight")
+        await pg.wait_for_timeout(500)
+        s5 = await gst(pg)
+        check("Glas: am Ende des Docks bleibt die Auswahl (Anstoßen statt Springen)", s5['col'] == 5, s5)
+        # OK → App starten
+        n0 = len(await pg.evaluate("window.__calls"))
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+        calls = (await pg.evaluate("window.__calls"))[n0:]
+        check("Glas: OK startet die gewählte App", any('applicationManager/launch' in c and 'spotify-beehive' in c for c in calls), calls[-3:])
+        # Verschieben über das Menü (OK lange drücken)
+        await pg.keyboard.press("ArrowLeft"); await pg.wait_for_timeout(200)
+        await pg.wait_for_timeout(1200)
+        await pg.keyboard.down("Enter"); await pg.wait_for_timeout(1300); await pg.keyboard.up("Enter"); await pg.wait_for_timeout(400)
+        labels = await pg.evaluate("[...document.querySelectorAll('#sheet .sheet-btn')].map(n => n.textContent)")
+        sheet_glass = await pg.evaluate("document.body.classList.contains('gl-modal-sheet')")
+        check("Glas: Menü mit „Verschieben“ und „Bild auf der Bühne“, auf Glas", any(l.startswith('Verschieben') for l in labels) and any('Bild auf der Bühne' in l for l in labels) and sheet_glass, [labels, sheet_glass])
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
+        before = await pg.evaluate("Lumen.S.rows[0].items.map(a => a.id)")
+        mv = await pg.evaluate("Lumen.home.moving()")
+        await pg.keyboard.press("ArrowLeft"); await pg.wait_for_timeout(500)
+        after = await pg.evaluate("Lumen.S.rows[0].items.map(a => a.id)")
+        wig = await pg.evaluate("document.querySelectorAll('#gl-tiles .gt.mv').length")
+        check("Glas: Verschieben – Kachel wackelt, Pfeil links tauscht sie nach vorne, Reihenfolge gespeichert",
+              mv == before[4] and after.index(mv) == 3 and wig == 1 and JSON_ORDER_OK(await pg.evaluate("Lumen.prefs.order"), after), [mv, before, after, wig])
+        n1 = len(await pg.evaluate("window.__calls"))
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
+        calls = (await pg.evaluate("window.__calls"))[n1:]
+        ended = await pg.evaluate("Lumen.home.moving() === null && !document.querySelector('#gl-tiles .gt.mv')")
+        check("Glas: OK legt ab (startet nichts)", ended and not any('applicationManager/launch' in c for c in calls), [ended, calls[-2:]])
+        # Einstellungen auf Glas, Umschalten auf klassisch und zurück
+        await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(500)
+        txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note')].map(n => n.textContent.trim()).join(' | ')")
+        check("Glas: Einstellungen auf Glasplatte, Darstellung/Bühne/Glas wählbar", await pg.evaluate("document.body.classList.contains('gl-modal-settings')") and 'Glas – neuer Aufbau' in txt and 'Bühne' in txt and 'Ausgewogen' in txt, txt[:300])
+        await pg.evaluate("Lumen.layout.set('classic')"); await pg.wait_for_timeout(600)
+        c1 = await pg.evaluate("""({cls: document.body.className, rows: getComputedStyle(document.getElementById('rows')).display, gl: document.getElementById('gl').hidden,
+            tiles: document.querySelectorAll('#row-apps .tile').length, greet: document.getElementById('greet').parentNode.id, time: document.getElementById('time').parentNode.id,
+            date: document.getElementById('date').textContent})""")
+        check("Umschalten auf klassisch: Reihen wieder da, Kopfzeile zurück, langes Datum", 'layout-glass' not in c1['cls'] and 'gl-modal' not in c1['cls'] and c1['rows'] != 'none' and c1['gl'] and c1['tiles'] == 7 and c1['greet'] == 'top' and c1['time'] == 'top' and ',' in c1['date'] and len(c1['date']) > 14, c1)
+        await pg.evaluate("Lumen.layout.set('glass')"); await pg.wait_for_timeout(800)
+        c2 = await pg.evaluate("({cls: document.body.className, tiles: document.querySelectorAll('#gl-tiles .gt').length, modal: document.body.classList.contains('gl-modal-settings')})")
+        check("… und zurück auf Glas (bei offenen Einstellungen gleich mit Glasplatte)", 'layout-glass' in c2['cls'] and c2['tiles'] == 7 and c2['modal'], c2)
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(500)
+        check("Einstellungen zu: Startseite wieder da", not await pg.evaluate("document.body.classList.contains('gl-modal')") and await pg.evaluate("Lumen.S.mode") == 'home')
+        # Kontextverlust (webOS gibt die Grafik frei) und Wiederherstellen
+        await pg.evaluate("window.__lc = document.getElementById('gl-cv').getContext('webgl').getExtension('WEBGL_lose_context'); window.__lc.loseContext()")
+        await pg.wait_for_timeout(500)
+        lost = await pg.evaluate("({nogl: document.body.classList.contains('gl-nogl'), fb: getComputedStyle(document.getElementById('gl-fb')).display, img: [...document.querySelectorAll('#gl-fb > div')].some(d => d.classList.contains('on') && /url/.test(d.style.backgroundImage))})")
+        check("Glas: Grafik verloren → Ersatzbild ohne Lücke", lost['nogl'] and lost['fb'] == 'block' and lost['img'], lost)
+        await pg.evaluate("window.__lc.restoreContext()"); await pg.wait_for_timeout(1500)
+        back = await pg.evaluate("({nogl: document.body.classList.contains('gl-nogl'), ok: Lumen.glass.glOk(), stage: Lumen.gfx.stageKey()})")
+        check("Glas: Grafik zurück → WebGL zeichnet wieder mit derselben Bühne", not back['nogl'] and back['ok'] and back['stage'], back)
+        # Rückkehr aus einer App
+        await pg.evaluate("window.__setHidden(true)"); await pg.wait_for_timeout(300)
+        await pg.evaluate("window.__setHidden(false)"); await pg.wait_for_timeout(600)
+        check("keine Seitenfehler (Glas)", not errs, errs)
+        await ctx.close()
+
+        # ohne WebGL: alles bedienbar, Glas als ruhige Fläche
+        NOGL = "HTMLCanvasElement.prototype.getContext = (function (o) { return function (t, a) { if (/webgl/.test(t)) return null; return o.call(this, t, a); }; })(HTMLCanvasElement.prototype.getContext);"
+        ctx, pg, reqs, errs = await new_page({}, GL_PREFS, listing=json.dumps(GL_LIST), extra=NOGL)
+        await pg.wait_for_timeout(1600)
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(700)
+        n = await pg.evaluate("""({cls: document.body.className, ok: Lumen.glass.glOk(), fb: [...document.querySelectorAll('#gl-fb > div.on')].map(d => d.style.backgroundImage).join(),
+            plate: getComputedStyle(document.getElementById('gl-plate')).display, title: document.querySelector('#gl .gl-title').textContent})""")
+        check("ohne WebGL: Ersatz-Bühne (letzter Bildschirm) und Glasflächen per CSS", 'gl-nogl' in n['cls'] and not n['ok'] and 'netflix.jpg' in n['fb'] and n['plate'] == 'block' and n['title'] == 'Netflix', n)
+        await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(400)
+        note = await pg.evaluate("[...document.querySelectorAll('.set-note')].map(n => n.textContent).join(' ')")
+        check("ohne WebGL: Hinweis in den Einstellungen", 'kein WebGL' in note, note[:200])
+        check("keine Seitenfehler (Glas ohne WebGL)", not errs, errs)
+        await ctx.close()
+
+        # Hintergrund „App-Farbe“ und Designs auf der Bühne (Leinwand statt Bild)
+        ctx, pg, reqs, errs = await new_page({}, dict(GL_PREFS, bg="accent"), listing=json.dumps(GL_LIST))
+        await pg.wait_for_timeout(1500)
+        k1 = await pg.evaluate("Lumen.gfx.stageKey()")
+        await pg.evaluate("Lumen.bg.set('design:aurora')"); await pg.wait_for_timeout(800)
+        k2 = await pg.evaluate("Lumen.gfx.stageKey()")
+        await pg.evaluate("Lumen.prefs.glass.stage = 'wall'; Lumen.home.refreshInfo()")
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(800)
+        k3 = await pg.evaluate("Lumen.gfx.stageKey()")
+        check("Glas: App-Farbe → Licht in der Farbe der App, Design → Verlauf, „Immer der Hintergrund“ ignoriert Bildschirmfotos", k1.startswith('accent:') and k2 == 'design:aurora' and k3 == 'design:aurora', [k1, k2, k3])
+        check("keine Seitenfehler (Glas-Hintergründe)", not errs, errs)
         await ctx.close()
         await b.close()
     print("\n%d Fehler" % len(fails))

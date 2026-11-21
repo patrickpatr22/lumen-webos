@@ -89,7 +89,7 @@ mono installer/Lumen-Installer.exe --stage /tmp/lumen-inst-test dist/*.ipk dist/
 sh tests/tvclean/run.sh "busybox sh"
 sh tests/tvclean/run.sh dash
 
-# Lumen und Leiste im Browser (Playwright, Chrome), mit nachgebautem Luna-Bus
+# Lumen und Leiste im Browser (Playwright, Chrome mit SwiftShader für WebGL), mit nachgebautem Luna-Bus
 pip install playwright && playwright install chrome
 python3 tests/ui/lumen_test.py
 ```
