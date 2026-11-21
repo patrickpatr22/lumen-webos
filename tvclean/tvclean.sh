@@ -162,6 +162,12 @@ apply_all() { # apply_all → wendet alles an, solange das System läuft
     else
         note "Home-Wächter aus (HOME_REDIRECT=0)"
     fi
+
+    # Lumen im Speicher halten (HOMEAPP=1) – stellt auch die alte Einrichtung (Update 10/11) um
+    if [ "${HOMEAPP:-0}" = 1 ]; then
+        if homeapp_on; then ok "Lumen bleibt im Speicher und wird vorgeladen (HOMEAPP=1)"
+        else note "Lumen im Speicher halten: $(homeapp_lasterr)"; fi
+    fi
 }
 
 cmd_install() {
@@ -328,7 +334,7 @@ cmd_homeapp() { # homeapp on|off|status
         on)
             homeapp_on; _ch_rc=$?
             case $_ch_rc in
-                0) homeapp_conf 1; ok "Lumen ist jetzt die Startseite von webOS (bleibt im Speicher, wird vorgeladen)" ;;
+                0) homeapp_conf 1; ok "Lumen bleibt jetzt im Speicher und wird vorgeladen (LG-Startseite bleibt bereit)" ;;
                 3) bad "Auf diesem webOS nicht möglich: $(homeapp_lasterr)"; return 3 ;;
                 *) bad "Hat nicht geklappt: $(homeapp_lasterr)"; return 1 ;;
             esac

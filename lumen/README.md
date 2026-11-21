@@ -160,6 +160,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.9.2** – Startseiten-Modus hält Lumen zusätzlich zur LG-Startseite im Speicher, damit man beim Einschalten nicht mehr kurz die LG-Startseite sieht (tvclean Update 12).
 - **1.9.1** – Startseiten-Modus: genauer Grund unter dem Schalter, wenn etwas nicht klappt; braucht tvclean Update 11 (trägt den Modus richtig ein und prüft ihn direkt bei webOS).
 - **1.9.0** – Apps deinstallieren (lange drücken → Deinstallieren …). Schalter „Lumen als Startseite von webOS“ (Anpassen → Allgemein → System, mit tvclean Update 10): webOS beendet Lumen dann nicht mehr im Hintergrund und lädt es beim Hochfahren vor. appinfo wie eine Startseite (supportQuickStart, ohne Splash).
 - **1.8.3** – Messung: Nur echte Rückkehr aus einer App zählt (mit Zeit in der App); Neustarts von Lumen werden nach „Update“ und „von webOS beendet“ getrennt und gezählt.

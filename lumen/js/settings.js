@@ -60,7 +60,7 @@
         get: function () { return p.saverMin; }, set: function (v) { p.saverMin = +v; L.main.bumpIdle(); } },
       { t: 'head', label: 'System' },
       { t: 'toggle', label: 'Lumen als Startseite von webOS',
-        get: function () { return L.system.home.state() === 'on'; },
+        get: function () { var st = L.system.home.state(); return st === 'on' || st === 'replaced'; },
         set: function (v) { L.system.home.set(v); } },
       { t: 'note', label: (L.system.home.load(), L.system.home.text()) },
       { t: 'head', label: 'Über Lumen' },

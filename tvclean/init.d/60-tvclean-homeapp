@@ -1,5 +1,5 @@
 #!/bin/sh
-# tvclean: Lumen als Startseite von webOS (HOMEAPP=1) – nach jedem Start sicherstellen.
+# tvclean: Lumen im Speicher halten (HOMEAPP=1) – nach jedem Start sicherstellen.
 # Ist es schon so eingestellt, passiert nichts (kein Neustart von Diensten).
 TVC_TAG=boot-homeapp
 TVC_LIB="${TVC_ROOT:-}/var/lib/webosbrew/tvclean/lib"

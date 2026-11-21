@@ -59,7 +59,7 @@ sudo apt install mono-mcs libmono-system-windows-forms4.0-cil \
   libmono-system-io-compression4.0-cil libmono-system-io-compression-filesystem4.0-cil zip
 pip install pillow
 
-sh scripts/build.sh          # → dist/lumen.ipk, lumen-leiste.ipk, tvclean-update11.zip,
+sh scripts/build.sh          # → dist/lumen.ipk, lumen-leiste.ipk, tvclean-update12.zip,
                              #   Lumen-Installer.exe, Lumen-Komplett.zip
 ```
 
@@ -78,8 +78,8 @@ Einzeln (ungebündelt): `ares-package lumen`, `ares-package leiste`, `sh install
 Der Installer hat einen Selbsttest ohne Oberfläche:
 
 ```sh
-mono installer/Lumen-Installer.exe --info dist/lumen.ipk dist/tvclean-update11.zip
-mono installer/Lumen-Installer.exe --stage /tmp/lumen-inst-test dist/*.ipk dist/tvclean-update11.zip
+mono installer/Lumen-Installer.exe --info dist/lumen.ipk dist/tvclean-update12.zip
+mono installer/Lumen-Installer.exe --stage /tmp/lumen-inst-test dist/*.ipk dist/tvclean-update12.zip
 ```
 
 ## Tests

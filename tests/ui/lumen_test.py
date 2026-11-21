@@ -45,7 +45,7 @@ window.PalmServiceBridge.prototype.call = function(uri, payload) {
         } else if (cmd.indexOf('homeapp off') >= 0) { window.__homeapp = 'off'; window.__haErr = ''; parts.push('  [OK]   LG-Startseite wiederhergestellt'); }
         if (cmd.indexOf('homeapp status') >= 0) {
           var hs = window.__homeapp || 'off';
-          parts.push('state=' + hs + (hs === 'on' ? ' keep=lumen group=de.lumenhome.launcher preload=lumen:partial backup=yes src=live junk=no' : ' keep=lg group=com.webos.app.home preload=lg:full backup=no src=live junk=no'));
+          parts.push('state=' + hs + (hs === 'on' ? ' keep=both group=com.webos.app.home,de.lumenhome.launcher preload=lumen:partial,lg:full backup=yes src=live junk=no' : hs === 'replaced' ? ' keep=lumen group=de.lumenhome.launcher preload=lumen:partial backup=yes src=live junk=no' : ' keep=lg group=com.webos.app.home preload=lg:full backup=no src=live junk=no'));
           if (window.__haErr) parts.push('error=' + window.__haErr);
         }
       }
@@ -411,7 +411,7 @@ async def main():
         # altes tvclean (kennt „homeapp“ nicht)
         await pg.evaluate("window.__haMode = 'old'; Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
         toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
-        check("altes tvclean: erkannt, Hinweis auf Update 11", await pg.evaluate("Lumen.system.home.state()") == 'notvclean' and 'Update 11' in toast and 'Update 11' in await pg.evaluate(notes), toast)
+        check("altes tvclean: erkannt, Hinweis auf Update 12", await pg.evaluate("Lumen.system.home.state()") == 'notvclean' and 'Update 12' in toast and 'Update 12' in await pg.evaluate(notes), toast)
         # webOS nimmt die Einstellung an, liefert sie aber nicht aus → Grund unter dem Schalter
         await pg.evaluate("window.__haMode = 'ignore'; Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
         toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
@@ -422,11 +422,18 @@ async def main():
         check("Fehler bleibt nach erneutem Prüfen sichtbar (error= aus dem Status)", 'Letzter Fehler: eingetragen' in await pg.evaluate(notes))
         await pg.evaluate("window.__haMode = 'unsupported'; Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
         check("nicht möglich: mit Grund", await pg.evaluate("Lumen.system.home.state()") == 'unsupported' and 'kennt keine Startseite' in await pg.evaluate(notes))
-        await pg.evaluate("window.__haMode = 'ok'; window.__homeapp = 'off'")
+        # alte Einrichtung (Update 10/11: LG-Startseite verdrängt) → Schalter steht auf an, Hinweis zum Umstellen
+        await pg.evaluate("window.__haMode = 'ok'; window.__haErr = ''; window.__homeapp = 'replaced'; Lumen.system.home.load(true)"); await pg.wait_for_timeout(400)
+        nt = await pg.evaluate(notes)
+        on_sw = await pg.evaluate("[...document.querySelectorAll('.set-row')].filter(r => r.textContent.indexOf('Startseite von webOS') >= 0).some(r => !!r.querySelector('.switch.on'))")
+        check("verdrängt: Hinweis, dass einmal aus/an umstellt", 'alten Art' in nt and 'kurz' in nt, nt[-300:])
+        check("verdrängt: Schalter steht auf an", await pg.evaluate("(function(){var st=Lumen.system.home.state();return st==='on'||st==='replaced';})()") and on_sw, on_sw)
+        await pg.evaluate("window.__homeapp = 'off'")
         await pg.evaluate("Lumen.system.home.set(true)"); await pg.wait_for_timeout(500)
         st1 = await pg.evaluate("Lumen.system.home.state()")
         nt = await pg.evaluate(notes)
         check("an: kein alter Fehler mehr, „direkt bei webOS nachgeprüft“", 'Letzter Fehler' not in nt and 'Direkt bei webOS nachgeprüft' in nt, nt[-300:])
+        check("an: erklärt, dass die LG-Startseite bereit bleibt", 'LG-Startseite bleibt daneben bereit' in nt, nt[-400:])
         ex = await pg.evaluate("window.__execs.filter(c => c.indexOf('homeapp on') >= 0)")
         toast = await pg.evaluate("(document.getElementById('toast') || {}).textContent || ''")
         check("einschalten: tvclean homeapp on, Zustand an, Meldung", st1 == 'on' and ex and 'tvclean.sh homeapp on' in ex[0] and 'nicht mehr im Hintergrund' in toast, (st1, ex[:1], toast))

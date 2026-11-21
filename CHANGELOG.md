@@ -1,5 +1,24 @@
 # Änderungen
 
+## 2026-11-21 – Lumen 1.9.2, tvclean Update 12: LG-Startseite bleibt bereit
+
+Vom Testgerät: Seit dem Startseiten-Modus sah man beim Einschalten 2–3 s die LG-Startseite, vorher gar
+nicht. webOS startet beim Einschalten immer seine eigene Startseite; der Home-Wächter schaltet dann auf
+Lumen um. War die LG-Startseite im Speicher, geschah das, während das Bild noch schwarz war. Update 10/11
+hatten sie aber (wie AltHome) aus dem Speicher und der Vorladeliste verdrängt und geschlossen – also
+musste webOS sie beim Einschalten erst neu starten, und sie war sichtbar, bevor umgeschaltet wurde.
+
+### tvclean Update 12
+- `homeapp on` fügt Lumen **zusätzlich** ein: KeepOnLaunchEx und HomeGroup behalten die LG-Startseite,
+  in der Vorladeliste steht Lumen (partial) direkt hinter ihr. Die LG-Startseite wird nicht mehr
+  geschlossen; der Neustart des Vorlademanagers lädt beide wieder vor.
+- Neuer Zustand `replaced` (Einrichtung nach Update 10/11). `homeapp on` stellt um – mit den LG-Werten
+  aus der Sicherung, ersatzweise aus der Systemschicht.
+- Beim Einspielen (`install`/`apply`) wird mit `HOMEAPP=1` gleich umgestellt.
+
+### Lumen 1.9.2
+- Texte unter dem Schalter passend dazu; der alte Zustand wird erkannt und erklärt.
+
 ## 2026-11-21 – Lumen 1.9.1, tvclean Update 11: Startseiten-Modus repariert
 
 Vom Testgerät: Der Schalter meldete „hat nicht geklappt“, obwohl das Protokoll zweimal „Lumen ist jetzt

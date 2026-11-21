@@ -83,9 +83,10 @@
       .then(function () {
         var s = ha.state;
         if (on && s === 'on') L.toast('Erledigt – webOS beendet Lumen nicht mehr im Hintergrund');
+        else if (on && s === 'replaced') L.toast('Noch nach der alten Art eingerichtet – Grund unter dem Schalter');
         else if (!on && s === 'off') L.toast('LG-Startseite wiederhergestellt');
         else if (s === 'unsupported') L.toast('Auf diesem webOS nicht möglich – Grund unter dem Schalter');
-        else if (s === 'notvclean') L.toast('Braucht das tvclean-Update 11');
+        else if (s === 'notvclean') L.toast('Braucht das tvclean-Update 12');
         else L.toast('Hat nicht geklappt – der Grund steht unter dem Schalter');
         finish();
       });
@@ -93,12 +94,12 @@
   function homeText() {
     var t;
     switch (ha.state) {
-      case 'on': t = 'An: Lumen ist die Startseite von webOS. Es bleibt im Speicher, wird beim Hochfahren vorgeladen und beim Öffnen anderer Apps nicht mehr beendet. Ausschalten stellt die LG-Startseite wieder her.'; break;
-      case 'off': t = 'Lumen tritt in der Speicherverwaltung von webOS an die Stelle der LG-Startseite: webOS beendet Lumen dann nicht mehr im Hintergrund – zurück aus YouTube & Co. ist kein Neustart mehr – und lädt es beim Hochfahren vor. Lässt sich jederzeit zurücknehmen.'; break;
-      case 'partial': t = 'Nur teilweise eingerichtet – bitte noch einmal einschalten.'; break;
+      case 'on': t = 'An: Lumen bleibt im Speicher, wird beim Hochfahren vorgeladen und beim Öffnen anderer Apps nicht mehr beendet. Die LG-Startseite bleibt daneben bereit, damit der Wechsel zu Lumen beim Einschalten unsichtbar bleibt. Ausschalten stellt die Einstellungen von LG wieder her.'; break;
+      case 'off': t = 'Lumen bekommt in der Speicherverwaltung von webOS dieselbe Behandlung wie die LG-Startseite: webOS beendet Lumen dann nicht mehr im Hintergrund – zurück aus YouTube & Co. ist kein Neustart mehr – und lädt es beim Hochfahren vor. Lässt sich jederzeit zurücknehmen.'; break;
+      case 'replaced': t = 'Noch nach der alten Art eingerichtet: Die LG-Startseite ist aus dem Speicher verdrängt, deshalb sieht man sie beim Einschalten kurz. Einmal aus- und wieder einschalten stellt es um.'; break;
       case 'unsupported': t = 'Auf diesem webOS nicht möglich: Die Speicherverwaltung kennt den Eintrag für die Startseite nicht.'; break;
       case 'nonode': t = 'Nicht möglich: Auf dem Fernseher fehlt node.'; break;
-      case 'notvclean': t = 'Braucht tvclean Update 11 – mit dem Lumen-Installer einspielen.'; break;
+      case 'notvclean': t = 'Braucht tvclean Update 12 – mit dem Lumen-Installer einspielen.'; break;
       case 'notv': t = 'Nur auf dem Fernseher.'; break;
       case 'error': t = 'Zustand unbekannt.'; break;
       default: return 'Wird geprüft …';

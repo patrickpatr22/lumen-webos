@@ -11,7 +11,10 @@
  *   - com.webos.memorymanager.KeepOnLaunchEx: Apps, die beim Öffnen anderer Apps nicht beendet
  *     werden; com.webos.memorymanager.HomeGroup: die Gruppe der Startseite
  *   - com.webos.service.preloadmanager.supportAppList: Apps, die beim Hochfahren vorgeladen werden
- * Hier tritt Lumen an diese Stelle (Idee: Homebrew-Projekt AltHome, github.com/kitsuned/AltHome).
+ * Lumen kommt hier DAZU (Idee: Homebrew-Projekt AltHome, github.com/kitsuned/AltHome). Anders als
+ * AltHome bleibt die LG-Startseite drin: webOS startet sie beim Einschalten trotzdem, und ist sie nicht
+ * im Speicher, sieht man sie 2–3 s, bis der Home-Wächter auf Lumen umschaltet (Testgerät, Update 11).
+ * Bleibt sie bereit, passiert der Wechsel, während das Bild noch schwarz ist.
  *
  * Wie configd speichert (Quelltext: github.com/webosose/configd, Manager.cpp / JsonDB.cpp):
  *   - /var/preferences/configd_db.json         – die Werte aus den Systemschichten. setConfigs
@@ -66,18 +69,26 @@ var keep = current(K_KEEP), group = current(K_GROUP), list = current(K_LIST);
 if (!Array.isArray(keep)) keep = null;
 if (!Array.isArray(list)) list = null;
 var junk = get(factory, JUNK) !== undefined;
+// was LG vorgesehen hat (Systemschicht) – Maßstab dafür, ob die LG-Startseite verdrängt wurde
+var sysKeep = get(main, K_KEEP), sysGroup = get(main, K_GROUP), sysList = get(main, K_LIST);
 
-function has(arr, id) { return !!arr && arr.indexOf(id) >= 0; }
-function entry(id) { return list ? list.filter(function (a) { return a && a.id === id; })[0] : null; }
+function has(arr, id) { return Array.isArray(arr) && arr.indexOf(id) >= 0; }
+function entryIn(l, id) { return Array.isArray(l) ? l.filter(function (a) { return a && a.id === id; })[0] : null; }
+function entry(id) { return entryIn(list, id); }
+function uniq(a) { return a.filter(function (id, i) { return a.indexOf(id) === i; }); }
 
 if (mode === 'status') {
-  var st = !keep ? 'unsupported' : has(keep, app) && !has(keep, HOME) ? 'on' : has(keep, app) ? 'partial' : 'off';
-  var pa = entry(app), ph = entry(HOME);
+  // on: Lumen bleibt im Speicher (und die LG-Startseite, wo LG sie vorgesehen hat)
+  // replaced: Lumen hat die LG-Startseite verdrängt (Update 10/11) – „on“ stellt um
+  var st = !keep ? 'unsupported' : !has(keep, app) ? 'off' : (has(sysKeep, HOME) && !has(keep, HOME)) ? 'replaced' : 'on';
+  var pa = entry(app), ph = entry(HOME), pre = [];
+  if (pa) pre.push('lumen:' + (pa.preloadMode || '?'));
+  if (ph) pre.push('lg:' + (ph.preloadMode || '?'));
   console.log([
     'state=' + st,
-    'keep=' + (keep ? (has(keep, app) ? 'lumen' : has(keep, HOME) ? 'lg' : 'none') : 'missing'),
+    'keep=' + (keep ? (has(keep, app) && has(keep, HOME) ? 'both' : has(keep, app) ? 'lumen' : has(keep, HOME) ? 'lg' : 'none') : 'missing'),
     'group=' + (Array.isArray(group) ? (group.join(',') || '-') : 'missing'),
-    'preload=' + (pa ? 'lumen:' + (pa.preloadMode || '?') : ph ? 'lg:' + (ph.preloadMode || '?') : list ? 'none' : 'missing'),
+    'preload=' + (pre.length ? pre.join(',') : list ? 'none' : 'missing'),
     'backup=' + (file && fs.existsSync(file) ? 'yes' : 'no'),
     'src=' + (live ? 'live' : 'files'),
     'junk=' + (junk ? 'yes' : 'no')
@@ -94,28 +105,38 @@ if (mode === 'cleanup') {
 
 if (mode === 'on') {
   if (!keep) fail(3, K_KEEP + ' nicht gefunden – dieses webOS kennt den Weg nicht');
-  // Sicherung nur beim ersten Mal (sonst würde ein zweites „an“ die schon geänderten Werte sichern)
-  if (!fs.existsSync(file)) {
+  var bak0 = readJson(file);
+  // Ausgangswerte: die Sicherung (LG-Werte vom ersten Einschalten), sonst der aktuelle Stand.
+  // Fehlt darin die LG-Startseite, obwohl LG sie vorsieht (verdrängt durch Update 10/11), gilt die Systemschicht.
+  function base(k, cur, sys, isList) {
+    var b = bak0 && bak0[k] !== undefined && bak0[k] !== null ? bak0[k] : cur;
+    var lacks = isList ? !entryIn(b, HOME) && entryIn(sys, HOME) : !has(b, HOME) && has(sys, HOME);
+    return lacks ? sys : b;
+  }
+  var bKeep = base('KeepOnLaunchEx', keep, sysKeep, false);
+  var bGroup = base('HomeGroup', group, sysGroup, false);
+  var bList = base('supportAppList', list, sysList, true);
+  if (!bak0) {
     fs.writeFileSync(file, JSON.stringify({
-      KeepOnLaunchEx: keep, HomeGroup: group === undefined ? null : group, supportAppList: list
+      KeepOnLaunchEx: bKeep, HomeGroup: bGroup === undefined ? null : bGroup, supportAppList: bList === undefined ? null : bList
     }));
   }
   var configs = {};
-  var nkeep = keep.map(function (id) { return id === HOME ? app : id; })
-    .filter(function (id, i, a) { return a.indexOf(id) === i; });
+  var nkeep = uniq(bKeep.slice());
   if (nkeep.indexOf(app) < 0) nkeep.push(app);
   configs[K_KEEP] = nkeep;
-  if (Array.isArray(group)) configs[K_GROUP] = [app];
-  if (list && (entry(HOME) || entry(app))) {
-    configs[K_LIST] = list
-      .filter(function (a) { return !(a && a.id === app && entry(HOME)); })
-      .map(function (a) {
-        if (!a || a.id !== HOME) return a;
-        var b = clone(a);
-        b.id = app;
-        b.preloadMode = 'partial';           // wie AltHome: nur vorbereiten, nicht ganz starten
-        return b;
-      });
+  if (Array.isArray(bGroup)) { var ng = uniq(bGroup.slice()); if (ng.indexOf(app) < 0) ng.push(app); configs[K_GROUP] = ng; }
+  if (Array.isArray(bList)) {
+    var home = entryIn(bList, HOME), own = entryIn(bList, app) || entry(app);
+    if (home || own) {
+      var nl = bList.filter(function (a) { return !(a && a.id === app); });
+      var mine = clone(home || own);
+      mine.id = app;
+      mine.preloadMode = 'partial';          // wie AltHome: nur vorbereiten, nicht ganz starten
+      var at = home ? nl.indexOf(home) + 1 : nl.length;
+      nl.splice(at, 0, mine);
+      configs[K_LIST] = nl;
+    }
   }
   console.log(JSON.stringify({ configs: configs }));
   process.exit(0);

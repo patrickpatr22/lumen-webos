@@ -2,9 +2,10 @@
 # tvclean – Lumen als Startseite von webOS (Home-App-Modus, HOMEAPP=1)
 #
 # webOS hält seine eigene Startseite im Speicher, beendet sie nicht, wenn eine andere App startet,
-# und lädt sie beim Hochfahren vor. Mit HOMEAPP=1 tritt Lumen an diese Stelle (Speicherverwaltung
-# memchute und Vorlademanager, siehe homeapp.js). Folge: Lumen wird nicht mehr im Hintergrund
-# beendet – zurück aus YouTube & Co. ist ein Zurückkehren, kein Neustart.
+# und lädt sie beim Hochfahren vor. Mit HOMEAPP=1 bekommt Lumen dieselbe Behandlung (Speicherverwaltung
+# memchute und Vorlademanager, siehe homeapp.js) – zusätzlich zur LG-Startseite, die beim Einschalten
+# bereitstehen muss. Folge: Lumen wird nicht mehr im Hintergrund beendet – zurück aus YouTube & Co.
+# ist ein Zurückkehren, kein Neustart.
 #
 # Umkehrbar: die Originalwerte liegen in $TVC_STATE/homeapp.backup.json, „homeapp off“ stellt sie
 # wieder her (auch bei „tvclean.sh uninstall“).
@@ -96,10 +97,9 @@ homeapp_on() {
         *) _ha_err "eingetragen, aber webOS meldet weiterhin: $(echo "$_ho_st" | head -n 1)"; return 1 ;;
     esac
     _ha_clear
+    # Dienste neu starten: übernimmt die Werte und lädt beide Startseiten wieder vor
     _ha_restart
-    # die LG-Startseite freigeben (Speicher) – sie wird nicht mehr gebraucht
-    luna-send -n 1 luna://com.webos.applicationManager/closeByAppId '{"id":"com.webos.app.home"}' </dev/null >/dev/null 2>&1
-    log "homeapp: Lumen ist jetzt die Startseite von webOS (bleibt im Speicher, wird vorgeladen)"
+    log "homeapp: Lumen bleibt jetzt im Speicher und wird vorgeladen (LG-Startseite bleibt bereit)"
     return 0
 }
 
@@ -111,7 +111,7 @@ homeapp_off() {
         || { _ha_err "homeapp.js: $(echo "$_hf_json" | tr '\n' ' ' | cut -c1-140)"; return 1; }
     _ha_set "$_hf_json" || return 1
     case $(homeapp_status) in
-        state=on*|state=partial*) _ha_err "zurückgesetzt, aber webOS meldet weiterhin Lumen als Startseite"; return 1 ;;
+        state=on*|state=replaced*) _ha_err "zurückgesetzt, aber webOS hält Lumen weiterhin im Speicher"; return 1 ;;
     esac
     rm -f "$TVC_HOMEAPP_BAK"
     _ha_clear
@@ -124,7 +124,7 @@ homeapp_describe() {
     _hd_st=$(homeapp_status)
     case $_hd_st in
         state=on*) echo "an – Lumen bleibt im Speicher und wird vorgeladen" ;;
-        state=partial*) echo "teilweise (Lumen und LG-Startseite gleichzeitig) – 'tvclean.sh homeapp on' wiederholen" ;;
+        state=replaced*) echo "alte Einrichtung (LG-Startseite verdrängt, beim Einschalten kurz sichtbar) – 'tvclean.sh homeapp on' stellt um" ;;
         state=off*) echo "aus" ;;
         state=nonode*) echo "nicht möglich (node fehlt)" ;;
         *) echo "auf diesem webOS nicht möglich" ;;
