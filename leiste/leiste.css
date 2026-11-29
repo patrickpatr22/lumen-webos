@@ -4,8 +4,8 @@
  *
  * Über Lumen liegt hinter dem Glas dein Hintergrundbild – weichgezeichnet wie in Lumens Leiste.
  * Über einer laufenden App oder einem HDMI-Bild kann eine App das Bild darunter nicht lesen (das
- * Video liegt auf einer eigenen Ebene des Fernsehers); dort ist das Glas getönt, genau wie Lumens
- * Leiste bei einem Hintergrund ohne Bild. Kein backdrop-filter, bewegt werden nur transform und
+ * Video liegt auf einer eigenen Ebene des Fernsehers); dort ist das Glas hell und milchig: ein
+ * heller Schleier nimmt dem Bild darunter den Kontrast, so wirkt es wie mattes Glas. Kein backdrop-filter, bewegt werden nur transform und
  * opacity; nichts mit Schrift wird skaliert oder auf halbe Pixel geschoben (bleibt in 4K scharf).
  */
 @font-face {
@@ -37,12 +37,14 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 .glass.frosted > .frost { opacity: 1; }
 .glass::before {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: rgba(20, 24, 34, 0.56);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transition: background-color 240ms ease;
+  /* über laufendem Bild: helles Milchglas (Glas der Leiste „Hell“ noch heller) */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05)), rgba(96, 104, 126, 0.52);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.30);
 }
-.glass.frosted::before { background-color: rgba(14, 18, 28, 0.26); }
-body.light .glass.frosted::before { background-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+body.light .glass::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05)), rgba(132, 140, 162, 0.50); }
+/* über Lumen: das weichgezeichnete Hintergrundbild, darüber dieselbe Tönung wie Lumens Leiste */
+.glass.frosted::before { background: rgba(14, 18, 28, 0.26); }
+body.light .glass.frosted::before { background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
 
 /* helle Fläche mit Lichtstreif (wie in Lumen) */
 .hl {
@@ -84,7 +86,7 @@ body.light .hl b { background: rgba(255, 255, 255, 0.32); }
 /* weicher Schatten von unten, damit Logos auf hellem Bild lesbar bleiben */
 body::before {
   content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 400px; pointer-events: none;
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0));
   opacity: 0; transition: opacity 260ms ease;
 }
 body.bar-in::before { opacity: 1; }
@@ -149,7 +151,7 @@ body.bar-out #bar { transform: translate3d(0, 70px, 0); opacity: 0; transition: 
   grid-column: 3; justify-self: start; margin-left: 14px;
   display: none; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 11px; border-radius: 18px;
   font-size: 18px; font-weight: 600; white-space: nowrap; pointer-events: auto; cursor: pointer;
-  background: rgba(20, 24, 34, 0.56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: rgba(96, 104, 126, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 .bl-x svg { width: 20px; height: 20px; stroke-width: 2.4; }
@@ -161,7 +163,7 @@ body.bar-out #bar { transform: translate3d(0, 70px, 0); opacity: 0; transition: 
  * ====================================================================== */
 body::after {
   content: ''; position: fixed; left: 0; top: 0; bottom: 0; width: 820px; pointer-events: none;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0));
   opacity: 0; transition: opacity 260ms ease;
 }
 body.panel-in::after { opacity: 1; }

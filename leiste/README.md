@@ -11,9 +11,10 @@ Logos (dieselbe `logos.js` wie Lumen, eigene Logos und die Logo-Wahl pro App gel
 helle Fläche, die mit Nachfedern und Lichtstreif von Auswahl zu Auswahl gleitet.
 
 - Über Lumen (Schnelleinstellungen) liegt hinter dem Glas Lumens Hintergrundbild, weichgezeichnet wie
-  in Lumens Leiste. Über einer laufenden App oder einem HDMI-Bild ist das Glas getönt: das Videobild
-  liegt auf einer eigenen Ebene des Fernsehers, die eine App nicht lesen und deshalb nicht
-  weichzeichnen kann.
+  in Lumens Leiste. Über einer laufenden App oder einem HDMI-Bild ist das Glas hell und milchig (bei
+  „Glas der Leiste: Hell“ noch heller): das Videobild liegt auf einer eigenen Ebene des Fernsehers,
+  die eine App nicht lesen und deshalb nicht weichzeichnen kann – ein heller Schleier nimmt dem Bild
+  darunter den Kontrast, so wirkt es wie mattes Glas.
 - Lumen schreibt dafür `/var/lib/webosbrew/lumen/look.json` (`tint`, `logos`, `wall`); die Leiste
   kopiert das Hintergrundbild in ihren Zwischenspeicher und merkt sich alles für das nächste Öffnen.
 - Nichts mit Schrift wird skaliert oder auf halbe Pixel geschoben (bleibt auf dem 4K-Bild scharf),
@@ -63,6 +64,7 @@ Schrift: Inter (SIL Open Font License, siehe `fonts/Inter-LICENSE.txt`).
 
 ## Versionen
 
+- **1.3.1** – Über laufendem Bild helles Milchglas statt dunkler Tönung (wie die Leiste auf dem Startbildschirm), Schatten darunter schwächer.
 - **1.3.0** – Neues Aussehen wie Lumens Startbildschirm: Source-Leiste mit Plätzen, weißen Logos und gleitender Fläche, Name über der Auswahl; Schnelleinstellungen im selben Glas, über Lumen mit dem weichgezeichneten Hintergrundbild. Altes Aussehen entfernt.
 - **1.2.4** – Gebündelt: eine CSS- und eine JS-Datei (verkleinert), die Schrift wird vorgeladen – die Leiste ist schneller da.
 - **1.2.3** – Der Helligkeitsregler heißt auf LCD-Fernsehern „Helligkeit“ (Hintergrundbeleuchtung), auf OLED-Fernsehern weiter „OLED-Helligkeit“.

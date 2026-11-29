@@ -1054,9 +1054,10 @@ async def main():
         await lp.wait_for_timeout(500)
         gp = await lp.evaluate("""(() => { const f = document.querySelector('#panel .p-tile.is-focused'), P = document.getElementById('panel');
             return {glass: P.classList.contains('glass'), frosted: P.classList.contains('frosted'), tr: getComputedStyle(f).transform, bg: getComputedStyle(f).backgroundImage,
+              milk: getComputedStyle(P, '::before').backgroundImage,
               before: getComputedStyle(f, '::before').transform, title: getComputedStyle(document.querySelector('.p-title')).textTransform}; })()""")
-        check("Schnelleinstellungen im Stil des Startbildschirms: Glas, Kachel unskaliert, nur die Fläche federt; über einer App getönt",
-              gp['glass'] and not gp['frosted'] and gp['tr'] in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and gp['bg'] == 'none' and gp['before'].startswith('matrix(1.02') and gp['title'] == 'none', gp)
+        check("Schnelleinstellungen im Stil des Startbildschirms: Glas, Kachel unskaliert, nur die Fläche federt; über einer App helles Milchglas",
+              gp['glass'] and not gp['frosted'] and 'linear-gradient' in gp['milk'] and gp['tr'] in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and gp['bg'] == 'none' and gp['before'].startswith('matrix(1.02') and gp['title'] == 'none', gp)
         await ctx.close()
         # über Lumen: das Hintergrundbild weich hinter dem Glas (wie Lumens Leiste)
         subprocess.run(['cp', os.path.join(HERE, 'fixtures', 'demo-a.jpg'), LDIR + '/cache/wall.jpg'])

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2026-11-29 – Lumen Leiste 1.3.1: helles Glas über dem laufenden Bild
+
+- Über einer App oder HDMI war das Glas dunkel getönt und wirkte schwer. Jetzt helles, milchiges
+  Glas (heller Schleier, der dem Bild darunter den Kontrast nimmt) mit kräftigerer Lichtkante – wie
+  die Leiste auf dem Startbildschirm. Bei „Glas der Leiste: Hell“ eine Stufe heller.
+- Abdunklung unter der Source-Leiste bzw. neben den Schnelleinstellungen etwa halbiert.
+
 ## 2026-11-29 – Lumen 1.14.0: nur noch die Galerie
 
 - **Klassische Startseite entfernt** (App-Reihe, Vorschaukarte mit Bildschirmfotos und HDMI live,
