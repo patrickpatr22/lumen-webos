@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2026-11-29 – Lumen 1.13.1: Galerie – breitere Leiste, größere Logos
+
+Nach Mockup (Vorschlag B, abgeschwächt):
+- Leiste unten: Plätze 28 % breiter, Logos 25 % größer als in 1.13; Höhe und Rundungen wachsen leicht
+  mit (Höhe +11 %). Die Logobreite bleibt an die Platzbreite gekoppelt, breite Wortmarken behalten
+  in der hellen Fläche Abstand, auch vergrößert.
+- Bei vielen Apps wird die Leiste auf 1800 px begrenzt; Plätze und Logos schrumpfen dann gemeinsam.
+- Leiste links unverändert.
+
 ## 2026-11-29 – Lumen 1.13.0: Galerie – Leiste in der Größe einstellbar, lebendigere Bewegung
 
 - **Apps in der Leiste** (Anpassen → Darstellung): 4 bis 8 Apps (Leiste links: 4 bis 7). Die übrigen

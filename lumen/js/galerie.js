@@ -44,11 +44,20 @@
   function dockN() { return Math.min(maxDock(), apps().length); }
   // Weniger Apps → etwas größere Leiste: volle Leiste +6 %, je App weniger +2,5 % (bei vier Apps +16 %)
   function scaleFor(n) { return 1.06 + Math.max(0, (vertical() ? DOCK_MAX_V : DOCK_MAX) - Math.max(4, n)) * 0.025; }
+  // Leiste unten (seit 1.13.1): Plätze 28 % breiter, Logos 25 % größer als in 1.13. Passt die Leiste
+  // so nicht mehr auf den Bildschirm (viele Apps), schrumpfen Plätze und Logos gemeinsam (k)
+  var WIDE = { slot: 184 * 1.28, t: 173, logoW: 124 * 1.25, logoH: 70 * 1.25, area: 4400 * 1.5625, maxW: 1800 };
   function dims() {
-    var s = scaleFor(dockN() || maxDock()), r = function (x) { return Math.round(x * s); };
-    Z = { s: s, slot: r(184), slotV: r(114), t: r(156), pad: r(16), radius: r(40), hlR: r(30) };
+    var n = dockN() || maxDock(), s = scaleFor(n), v = vertical(), r = function (x) { return Math.round(x * s); };
+    if (v) {
+      Z = { s: s, k: 1, slot: r(184), slotV: r(114), t: r(156), pad: r(16), radius: r(40), hlR: r(30) };
+      Z.logo = { w: 112 * s, h: 60 * s, area: 3600 * s * s };
+    } else {
+      var pad = r(16), k = Math.min(1, (WIDE.maxW - 2 * pad) / Math.max(1, n) / (WIDE.slot * s));
+      Z = { s: s, k: k, slot: Math.round(WIDE.slot * s * k), slotV: r(114), t: r(WIDE.t), pad: pad, radius: r(44), hlR: r(33) };
+      Z.logo = { w: WIDE.logoW * s * k, h: WIDE.logoH * s * k, area: WIDE.area * s * s * k * k };
+    }
     Z.hlW = Z.slot - r(26); Z.hlH = Z.t - r(30); Z.hlWV = Z.t - r(30); Z.hlHV = Z.slotV - r(12);
-    Z.logo = vertical() ? { w: 112 * s, h: 60 * s, area: 3600 * s * s } : { w: 124 * s, h: 70 * s, area: 4400 * s * s };
     return Z;
   }
   function dockLogo() { return (Z || dims()).logo; }
@@ -724,7 +733,7 @@
     onBg: function () { if (active) updateFrost(); }, startMove: startMove, moving: function () { return moving; },
     overlay: overlay, enter: enter, leave: leave, onVisible: function () {},
     allOpen: function () { return allOpen; }, openAll: openAll, closeAll: closeAll, menu: function () { return menuList; },
-    maxDock: maxDock, scale: function () { return (Z || dims()).s; }
+    maxDock: maxDock, scale: function () { return (Z || dims()).s; }, geom: function () { return Z || dims(); }
   };
 
   // ------------------------------------------------------------------

@@ -1211,9 +1211,10 @@ async def main():
         check("Galerie: Logos weiß aus den Symbolen (Platte, Abzeichen, freie Form), Foto-Symbol farbig",
               len(whites) == 6 and all(x['ink'] > 200 and x['bad'] == 0 for x in whites) and lg[4].get('ico'), lg)
         check("Galerie: eigenes Logo aus dem Web-Backend geht vor (breit statt „N“)", lg[1].get('w', 0) > 2.2 * lg[1].get('h', 1), lg[1])
-        sc_ = await pg.evaluate("Lumen.galerie.scale()")
-        check("Galerie: Leiste ein wenig größer (7 Apps: +8,5 %), Logos gleich gewichtet",
-              abs(sc_ - 1.085) < 1e-6 and all(x['cssH'] <= 70 * sc_ + 0.5 and x['cssW'] <= 124 * sc_ + 0.5 for x in whites), [sc_, [(x['cssW'], x['cssH']) for x in whites]])
+        gm = await pg.evaluate("(() => { const z = Lumen.galerie.geom(); return {s: z.s, k: z.k, slot: z.slot, lw: z.logo.w, lh: z.logo.h, w: document.getElementById('ga-dock').offsetWidth}; })()")
+        check("Galerie: Leiste größer (7 Apps), auf Bildschirmbreite begrenzt, Logos gleich gewichtet und im Platz",
+              abs(gm['s'] - 1.085) < 1e-6 and gm['w'] <= 1802 and 0.95 < gm['k'] <= 1 and all(x['cssH'] <= gm['lh'] + 0.5 and x['cssW'] <= gm['lw'] + 0.5 for x in whites)
+              and gm['lw'] * 1.1 < gm['slot'] - 26 * gm['s'], [gm, [(x['cssW'], x['cssH']) for x in whites]])
         await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(60)
         mo = await pg.evaluate("""({hl: document.getElementById('ga-dhl').className, txt: document.querySelector('#ga-label b').className,
             run: document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty)})""")
@@ -1340,6 +1341,10 @@ async def main():
             s: Lumen.galerie.scale(), all: Lumen.S.rows[0].items.length})""")
         await pg.evaluate("Lumen.prefs.galerie.count = 4; Lumen.home.relayout()"); await pg.wait_for_timeout(200)
         c4 = await pg.evaluate("Lumen.galerie.scale()")
+        await pg.evaluate("Lumen.prefs.galerie.count = 5; Lumen.home.relayout()"); await pg.wait_for_timeout(200)
+        z5 = await pg.evaluate("(() => { const z = Lumen.galerie.geom(); return {s: z.s, k: z.k, slot: z.slot, lw: z.logo.w}; })()")
+        check("Galerie: Leiste 28 % breiter und Logos 25 % größer als in 1.13 (5 Apps)",
+              z5['k'] == 1 and abs(z5['slot'] / (184 * z5['s']) - 1.28) < 0.01 and abs(z5['lw'] / (124 * z5['s']) - 1.25) < 0.001, z5)
         await pg.evaluate("Lumen.prefs.galerie.count = 8; Lumen.home.relayout()"); await pg.wait_for_timeout(200)
         check("Galerie: „Apps in der Leiste“ 5 → schlanker und ein wenig größer, bei 4 höchstens +16 %, übrige unter Alle Apps",
               c5['n'] == 5 and c5['w'] < b5['w'] and c5['h'] > b5['h'] and abs(c5['s'] - 1.135) < 1e-6 and abs(c4 - 1.16) < 1e-6 and c5['all'] == 7, [b5, c5, c4])
