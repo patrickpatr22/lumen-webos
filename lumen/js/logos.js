@@ -58,7 +58,7 @@
       done[key] = loaded(image(src)).then(function (im) {
         if (!im) return null;
         var w = mode === 'auto' ? whiten(im, !!custom(item)) : null;
-        if (w) return { cv: w, w: w.width, h: w.height, white: true };
+        if (w) return { cv: w, w: w.width, h: w.height, white: true, key: key };
         return { img: im, w: im.naturalWidth, h: im.naturalHeight, white: false };
       });
     }
@@ -157,13 +157,17 @@
     var split = o.sep > 0.75 && o.t >= 16 && frac > 0.02 && frac < (plate ? 0.72 : 0.6) && ringDev < (plate ? 34 : 22);
     if (plate && !split) return null;
 
-    var lo = o.t * 0.6, hi = Math.max(o.t * 1.3, o.t + 10);
+    // Deckkraft linear aus dem Farbabstand (Mischpixel an der Kante = Kantenglättung bleibt erhalten),
+    // Farbe der Schrift = oberes Viertel der Abstände; unterhalb der Schwelle sanft ausblenden (Rauschen der Platte)
+    var lo = o.t * 0.6, top = 0, seen = 0;
+    for (i = 255; i > o.t; i--) { seen += hist[i]; if (seen >= fg * 0.25) { top = i; break; } }
+    top = Math.max(top, o.t * 1.3, o.t + 10);
     var alpha = new Float32Array(n), minX = w, minY = h, maxX = -1, maxY = -1;
     for (i = 0; i < n; i++) {
       k = i * 4;
       var al = d[k + 3] / 255, a = al;
       if (split) {
-        var t = smooth(lo, hi, dist(k));
+        var dd = dist(k), t = Math.min(1, dd / top) * smooth(lo * 0.5, lo, dd);
         a = plate ? al * t : al * (1 - t);
       }
       alpha[i] = a;
@@ -192,6 +196,95 @@
     return out;
   }
 
+  // Logo in genau der Pixelgröße zeichnen, in der es erscheint. Die Silhouette ist oft klein (viele
+  // webOS-Apps liefern nur 80 × 80 px); einfach strecken gäbe Treppen und Matsch. Deshalb wird aus der
+  // Deckkraft ein Abstandsfeld gerechnet (wie weit ist jeder Punkt von der Kante entfernt, mit
+  // Unterpixel-Genauigkeit aus der Kantenglättung), das Feld weich vergrößert und die Kante in der
+  // Zielgröße neu gezogen: glatte, saubere Konturen wie bei einer Vektorgrafik.
+  // Verkleinern übernimmt der Canvas (hohe Qualität).
+  var sized = {}, INF = 1e20, PAD = 3;
+  function render(lg, tw, th, key) {
+    tw = Math.max(1, Math.round(tw)); th = Math.max(1, Math.round(th));
+    var ck = key ? key + '|' + tw + 'x' + th : null;
+    if (ck && sized[ck]) return sized[ck];
+    var src = lg.cv, sw = src.width, sh = src.height, f = Math.min(tw / sw, th / sh);
+    var out = document.createElement('canvas');
+    out.width = tw; out.height = th;
+    var ox = out.getContext('2d');
+    ox.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ox) ox.imageSmoothingQuality = 'high';
+    if (f <= 1.05) { ox.drawImage(src, 0, 0, tw, th); return keep(ck, out); }
+    var sdf;
+    try { sdf = field(src.getContext('2d').getImageData(0, 0, sw, sh).data, sw, sh); }
+    catch (e) { ox.drawImage(src, 0, 0, tw, th); return keep(ck, out); }
+    var gw = sw + 2 * PAD, gh = sh + 2 * PAD, fx = sw / tw, fy = sh / th;
+    // erst waagrecht, dann senkrecht mit Catmull-Rom auf Zielgröße
+    var tmp = new Float32Array(tw * gh);
+    for (var x = 0; x < tw; x++) {
+      var sx = (x + 0.5) * fx - 0.5 + PAD, x0 = Math.floor(sx), w4 = weights(sx - x0);
+      for (var y = 0; y < gh; y++) {
+        var row = y * gw, v = 0;
+        for (var k = 0; k < 4; k++) v += w4[k] * sdf[row + clampI(x0 - 1 + k, gw)];
+        tmp[y * tw + x] = v;
+      }
+    }
+    var od = ox.createImageData(tw, th), q = od.data, sc = (tw / sw + th / sh) / 2;
+    for (var yy = 0; yy < th; yy++) {
+      var sy = (yy + 0.5) * fy - 0.5 + PAD, y0 = Math.floor(sy), h4 = weights(sy - y0);
+      for (var xx = 0; xx < tw; xx++) {
+        var d = 0;
+        for (var j = 0; j < 4; j++) d += h4[j] * tmp[clampI(y0 - 1 + j, gh) * tw + xx];
+        // Abstand in Zielpixeln; Kante 1,1 px breit geglättet, ein Hauch fetter (dünne Striche bleiben)
+        var a = 0.5 - (d - 0.06) * sc / 1.1, i4 = (yy * tw + xx) * 4;
+        q[i4] = q[i4 + 1] = q[i4 + 2] = 255;
+        q[i4 + 3] = a <= 0 ? 0 : a >= 1 ? 255 : Math.round(a * 255);
+      }
+    }
+    ox.putImageData(od, 0, 0);
+    return keep(ck, out);
+  }
+  function keep(ck, cv) { if (ck) sized[ck] = cv; return cv; }
+  function clampI(i, n) { return i < 0 ? 0 : i >= n ? n - 1 : i; }
+  function weights(t) { return [cr(t + 1), cr(t), cr(1 - t), cr(2 - t)]; }
+  function cr(x) {
+    x = Math.abs(x);
+    return x < 1 ? 1.5 * x * x * x - 2.5 * x * x + 1 : x < 2 ? -0.5 * x * x * x + 2.5 * x * x - 4 * x + 2 : 0;
+  }
+  // Abstandsfeld (positiv außen, negativ innen) mit Rand; Kante bei Deckkraft 0,5
+  function field(px, sw, sh) {
+    var gw = sw + 2 * PAD, gh = sh + 2 * PAD, n = gw * gh, outer = new Float64Array(n), inner = new Float64Array(n);
+    for (var i = 0; i < n; i++) { outer[i] = INF; inner[i] = 0; }
+    for (var y = 0; y < sh; y++) for (var x = 0; x < sw; x++) {
+      var a = px[(y * sw + x) * 4 + 3] / 255, g = (y + PAD) * gw + x + PAD;
+      if (a >= 1) { outer[g] = 0; inner[g] = INF; }
+      else if (a > 0) { var d = 0.5 - a; outer[g] = d > 0 ? d * d : 0; inner[g] = d < 0 ? d * d : 0; }
+    }
+    edt(outer, gw, gh); edt(inner, gw, gh);
+    var out = new Float32Array(n);
+    for (var j = 0; j < n; j++) out[j] = Math.sqrt(outer[j]) - Math.sqrt(inner[j]);
+    return out;
+  }
+  // exakte euklidische Abstandstransformation (Felzenszwalb & Huttenlocher), getrennt nach Spalten und Zeilen
+  function edt(g, w, h) {
+    var len = Math.max(w, h), f = new Float64Array(len), v = new Uint16Array(len), z = new Float64Array(len + 1);
+    for (var x = 0; x < w; x++) edt1(g, x, w, h, f, v, z);
+    for (var y = 0; y < h; y++) edt1(g, y * w, 1, w, f, v, z);
+  }
+  function edt1(g, off, stride, n, f, v, z) {
+    v[0] = 0; z[0] = -INF; z[1] = INF; f[0] = g[off];
+    for (var q = 1, k = 0, s = 0; q < n; q++) {
+      f[q] = g[off + q * stride];
+      var q2 = q * q;
+      do { var r = v[k]; s = (f[q] - f[r] + q2 - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1);
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    for (var p = 0, kk = 0; p < n; p++) {
+      while (z[kk + 1] < p) kk++;
+      var rr = v[kk], d = p - rr;
+      g[off + p * stride] = f[rr] + d * d;
+    }
+  }
+
   // Größe im Platz: gleiches optisches Gewicht (Fläche), begrenzt durch Breite und Höhe
   function fit(w, h, boxW, boxH, area) {
     var ar = w / h, hh = Math.sqrt(area / ar), ww = ar * hh;
@@ -207,5 +300,5 @@
     return s.join(';') + '|' + ((L.prefs.galerie || {}).logos || '');
   }
 
-  L.logos = { get: get, image: image, sourceOf: sourceOf, modeOf: modeOf, whiten: whiten, fit: fit, OPTS: OPTS, signature: signature };
+  L.logos = { get: get, image: image, sourceOf: sourceOf, modeOf: modeOf, whiten: whiten, render: render, fit: fit, OPTS: OPTS, signature: signature };
 })(window.Lumen);

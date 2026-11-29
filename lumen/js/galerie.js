@@ -29,7 +29,7 @@
   var Z = null;
   var COLS = 6, GW = 248, GH = 152, GGAP = 32, GTOP = 232, GPITCH = GH + 78;
   var GLEFT = Math.round((1920 - (COLS * GW + (COLS - 1) * GGAP)) / 2);
-  var GLOGO = { w: 150, h: 78, area: 5600 };
+  var GLOGO = { w: 150, h: 78, area: 5600, cell: { w: 248, h: 152 }, pop: 1.06 };
 
   function prefs() { return L.prefs.galerie || (L.prefs.galerie = { dock: 'bottom', tint: 'dark', logos: 'auto', count: 8 }); }
   function vertical() { return prefs().dock === 'left'; }
@@ -58,6 +58,8 @@
       Z.logo = { w: WIDE.logoW * s * k, h: WIDE.logoH * s * k, area: WIDE.area * s * s * k * k };
     }
     Z.hlW = Z.slot - r(26); Z.hlH = Z.t - r(30); Z.hlWV = Z.t - r(30); Z.hlHV = Z.slotV - r(12);
+    Z.logo.cell = v ? { w: Z.t, h: Z.slotV } : { w: Z.slot, h: Z.t };
+    Z.logo.pop = 1.1;
     return Z;
   }
   function dockLogo() { return (Z || dims()).logo; }
@@ -76,7 +78,7 @@
       '<div id="ga-dock"><div id="ga-frost"><canvas width="480" height="270"></canvas></div><div id="ga-tint"></div>' +
       '<div id="ga-dhl"><i class="ga-hlb"></i></div><div id="ga-items"></div></div>' +
       '<div id="ga-label"><span><b></b></span></div>' +
-      '<div id="ga-all" hidden><canvas width="480" height="270"></canvas><div id="ga-all-tint"></div>' +
+      '<div id="ga-all" hidden><canvas width="960" height="540"></canvas><div id="ga-all-tint"></div>' +
       '<div id="ga-all-head">Alle Apps</div><div id="ga-grid"></div></div>';
     document.body.insertBefore(root, document.getElementById('settings'));
     document.addEventListener('wheel', onWheel, { passive: true });
@@ -112,13 +114,23 @@
       box.textContent = '';
       if (!lg) { box.appendChild(letter(item.title)); return; }
       if (lg.white) {
-        var f = L.logos.fit(lg.w, lg.h, size.w, size.h, size.area);
-        var c = document.createElement('canvas');
-        c.className = 'ga-lg';
-        c.width = lg.cv.width; c.height = lg.cv.height;
-        c.getContext('2d').drawImage(lg.cv, 0, 0);
-        c.style.width = f.w + 'px'; c.style.height = f.h + 'px';
-        box.appendChild(c);
+        // genau in Bildschirmpixeln zeichnen; Breite/Höhe so, dass das Logo mittig auf ganzen Pixeln
+        // sitzt (ungerade Reste würden es um einen halben Pixel verschieben und weichzeichnen)
+        var f = L.logos.fit(lg.w, lg.h, size.w, size.h, size.area), cell = size.cell || { w: 0, h: 0 };
+        var w = Math.max(1, Math.round(f.w)), h = Math.max(1, Math.round(f.h));
+        if (cell.w && (cell.w - w) % 2) w -= 1;
+        if (cell.h && (cell.h - h) % 2) h -= 1;
+        // zweite, um den Fokus-Zoom größer gerechnete Fassung: vergrößert landet sie 1 : 1 auf dem Schirm,
+        // statt dass der Zoom das kleine Bild hochzieht
+        var wrap = document.createElement('span');
+        wrap.className = 'ga-lw';
+        wrap.style.width = w + 'px'; wrap.style.height = h + 'px';
+        wrap.appendChild(paint('ga-lg', L.logos.render(lg, w, h, lg.key), w, h));
+        if (size.pop) {
+          var pw = Math.round(w * size.pop), ph = Math.round(h * size.pop);
+          wrap.appendChild(paint('ga-lg2', L.logos.render(lg, pw, ph, lg.key), w, h));
+        }
+        box.appendChild(wrap);
       } else {
         var im = document.createElement('img');
         im.className = 'ga-ico';
@@ -127,6 +139,14 @@
         box.appendChild(im);
       }
     });
+  }
+  function paint(cls, src, w, h) {
+    var c = document.createElement('canvas');
+    c.className = cls;
+    c.width = src.width; c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+    return c;
   }
   function letter(title) {
     var s = document.createElement('span');
@@ -256,7 +276,7 @@
     else geo.x = Math.round((1920 - geo.w) / 2);
     var s = D.dock.style;
     s.left = geo.x + 'px'; s.top = geo.y + 'px'; s.width = geo.w + 'px'; s.height = geo.h + 'px'; s.borderRadius = Z.radius + 'px';
-    D.frost.style.transform = 'translate3d(' + (-geo.x) + 'px,' + (-geo.y) + 'px,0)';
+    paintDockFrost();
     dockEls.forEach(function (el, i) { placeDock(el, i); });
     var hs = D.hl.style;
     hs.width = (v ? Z.hlWV : Z.hlW) + 'px'; hs.height = (v ? Z.hlHV : Z.hlH) + 'px'; hs.borderRadius = Z.hlR + 'px';
@@ -288,7 +308,7 @@
   // ------------------------------------------------------------------
   // Mattes Glas: dein Hintergrund, klein weichgezeichnet – einmal pro Bild
   // ------------------------------------------------------------------
-  var frostKey = '';
+  var frostKey = '', frostImg = null, dockFrostKey = '', allFrostKey = '';
   function updateFrost() {
     if (!D) return;
     var url = L.bg.imageUrl(), key = url || 'none:' + L.bg.current();
@@ -301,24 +321,59 @@
     im.src = url;
   }
   function setFrost(im) {
+    frostImg = im;
+    dockFrostKey = allFrostKey = '';
     D.root.classList.toggle('frosted', !!im);
     if (!im) return;
-    var cv = D.frost, w = cv.width, h = cv.height, x = cv.getContext('2d', { alpha: false });
-    var iw = im.naturalWidth, ih = im.naturalHeight, s = Math.max(w / iw, h / ih), m = 18;
-    var dw = iw * s + 2 * m, dh = ih * s + 2 * m, dx = (w - dw) / 2, dy = (h - dh) / 2;
+    paintDockFrost();
+    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 200); };
+    idle(paintAllFrost, { timeout: 3000 });
+  }
+  // Hintergrund deckungsgleich (wie #bg-image: „cover“ auf 1920 × 1080) in eine Leinwand zeichnen,
+  // k = Auflösung, ox/oy = Ausschnitt, grow = etwas größer zeichnen (nur wo es nicht deckungsgleich sein muss)
+  function drawCover(x, im, k, ox, oy, blurPx, grow) {
+    var iw = im.naturalWidth, ih = im.naturalHeight, s0 = Math.max(1920 / iw, 1080 / ih) * (grow || 1);
+    var dw = iw * s0, dh = ih * s0, dx = (1920 - dw) / 2 - ox, dy = (1080 - dh) / 2 - oy;
     x.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in x) x.imageSmoothingQuality = 'high';
     if ('filter' in x) {
-      x.filter = 'blur(6px) saturate(1.3)';
-      x.drawImage(im, dx, dy, dw, dh);
+      x.filter = 'blur(' + (blurPx * k).toFixed(1) + 'px) saturate(1.12)';
+      x.drawImage(im, dx * k, dy * k, dw * k, dh * k);
       x.filter = 'none';
     } else {
-      // ohne Canvas-Filter: über eine Mini-Fassung verkleinern und wieder strecken
-      var t = document.createElement('canvas'), tw = 60, th = 34;
-      t.width = tw; t.height = th;
-      t.getContext('2d').drawImage(im, dx / 8, dy / 8, dw / 8, dh / 8);
-      x.drawImage(t, 0, 0, tw, th, 0, 0, w, h);
+      // ohne Canvas-Filter: stark verkleinern und weich wieder strecken
+      var cw = x.canvas.width, ch = x.canvas.height, t = document.createElement('canvas');
+      t.width = Math.max(2, Math.round(cw / 12)); t.height = Math.max(2, Math.round(ch / 12));
+      t.getContext('2d').drawImage(im, dx * k / 12, dy * k / 12, dw * k / 12, dh * k / 12);
+      x.drawImage(t, 0, 0, t.width, t.height, 0, 0, cw, ch);
     }
-    D.allCv.getContext('2d', { alpha: false }).drawImage(cv, 0, 0);
+    dither(x);
+  }
+  // unsichtbares Rauschen (±1,5 Stufen): verhindert Treppen im weichen Verlauf, ohne Körnung zu zeigen
+  function dither(x) {
+    try {
+      var cw = x.canvas.width, ch = x.canvas.height, id = x.getImageData(0, 0, cw, ch), d = id.data;
+      for (var i = 0; i < d.length; i += 4) {
+        var n = (Math.random() + Math.random() - 1) * 1.5;
+        d[i] += n; d[i + 1] += n; d[i + 2] += n;
+      }
+      x.putImageData(id, 0, 0);
+    } catch (e) { /* gesperrt: dann eben ohne */ }
+  }
+  function paintDockFrost() {
+    if (!frostImg || !D || !geo.w) return;
+    var key = frostKey + '|' + geo.x + ',' + geo.y + ',' + geo.w + ',' + geo.h;
+    if (key === dockFrostKey) return;
+    dockFrostKey = key;
+    var k = 1, cv = D.frost;
+    cv.width = Math.ceil(geo.w * k); cv.height = Math.ceil(geo.h * k);
+    cv.style.width = geo.w + 'px'; cv.style.height = geo.h + 'px';
+    drawCover(cv.getContext('2d', { alpha: false }), frostImg, k, geo.x, geo.y, 26, 1);
+  }
+  function paintAllFrost() {
+    if (!frostImg || !D || allFrostKey === frostKey) return;
+    allFrostKey = frostKey;
+    drawCover(D.allCv.getContext('2d', { alpha: false }), frostImg, 0.5, 0, 0, 26, 1.05);
   }
 
   // ------------------------------------------------------------------
@@ -364,6 +419,7 @@
       D.hl.classList.toggle('rev', (dir || 0) < 0);
     }
     lastHl = key;
+    hx = Math.round(hx); hy = Math.round(hy);
     D.hl.style.transform = 'translate3d(' + hx + 'px,' + hy + 'px,0)';
     D.hl.classList.toggle('on', inDock);
     D.hl.classList.toggle('mv', !!moving && inDock);
@@ -378,7 +434,8 @@
           D.labelText.classList.add(txtFlip ? 'ta' : 'tb');
         }
       }
-      var lx = v ? geo.x + geo.w + 26 : geo.x + sl.x + z.slot / 2, ly = v ? geo.y + sl.y + z.slotV / 2 : geo.y - 30;
+      // Name in einem festen, mittig ausgerichteten Kasten auf ganzen Pixeln (kein translate(-50 %))
+      var lx = Math.round(v ? geo.x + geo.w + 26 : geo.x + sl.x + z.slot / 2 - 400), ly = Math.round(v ? geo.y + sl.y + z.slotV / 2 - 15 : geo.y - 58);
       D.label.classList.toggle('instant', !!instant || !labelOn);
       D.label.style.transform = 'translate3d(' + lx + 'px,' + ly + 'px,0)';
       D.label.classList.add('on');
@@ -476,6 +533,7 @@
   function openAll(col) {
     if (!apps().length) return;
     if (gridDirty) buildGrid();
+    paintAllFrost();
     allOpen = true;
     if (S.focusedEl) S.focusedEl.classList.remove('f');
     S.focusedEl = null;

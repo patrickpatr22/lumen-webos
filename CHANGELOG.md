@@ -1,5 +1,29 @@
 # Änderungen
 
+## 2026-11-29 – Lumen 1.13.2: Galerie – Bildqualität
+
+Die Oberfläche läuft auf dem Fernseher in Full HD und wird auf 4K hochgerechnet; jede Unschärfe
+oder Treppe in Full HD sieht man dort doppelt so groß. Behoben:
+- **Logos:** wurden in der Größe des App-Symbols (oft nur 80–130 px) erzeugt und per CSS auf das
+  1,5- bis 3-Fache gestreckt – daher Treppen und Matsch. Jetzt wird jedes Logo in genau der
+  Pixelgröße gezeichnet, in der es erscheint: aus der Kontur wird ein Abstandsfeld mit
+  Unterpixel-Genauigkeit gerechnet, weich vergrößert und die Kante in Zielgröße neu gezogen (glatt
+  wie eine Vektorgrafik). Die Kantenglättung des Symbols bleibt beim Weißfärben erhalten (Deckkraft
+  linear aus dem Farbabstand statt hart an der Schwelle), dadurch auch zweifarbige Marken mit
+  Abstufung (z. B. Wiedergabe-Dreieck in der Fläche). Für den Fokus-Zoom (1,1×, im Raster 1,06×)
+  gibt es eine eigene, größer gerechnete Fassung, die vergrößert 1 : 1 auf dem Schirm landet.
+  Die Nachbarn werden nicht mehr skaliert (nur heller).
+- **Milchglas der Leiste:** statt eines 480 × 270-Bilds, das auf 1920 × 1080 gestreckt und mit
+  einem Körnungsbild überzogen war, wird nur der Ausschnitt hinter der Leiste in voller Auflösung
+  weichgezeichnet (deckungsgleich mit dem Hintergrund, weniger Sättigung). Ein unsichtbares Rauschen
+  von ±1,5 Stufen verhindert Farbstufen im Verlauf. Das Körnungsbild ist entfernt. „Alle Apps“ mit
+  960 × 540 statt 480 × 270.
+- **Schrift und Symbole:** App-Name und helle Fläche sitzen auf ganzen Pixeln (kein
+  `translate(-50 %)` mehr, das Text auf halbe Pixel schob). Im Menü oben rechts wächst beim Fokus nur
+  die Kreisfläche, das Symbol bleibt unskaliert; Linien etwas kräftiger (2 px), ohne Schattenfilter.
+- Tests: Logos pixelgenau, Glas in voller Auflösung ohne Körnung, ganze Pixel, Menü-Symbol
+  unskaliert – 286 Prüfungen.
+
 ## 2026-11-29 – Lumen 1.13.1: Galerie – breitere Leiste, größere Logos
 
 Nach Mockup (Vorschlag B, abgeschwächt):

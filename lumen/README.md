@@ -165,6 +165,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 ## Versionen
 
 - **1.13.1** – Galerie: Leiste unten 28 % breiter, Logos 25 % größer (bei vielen Apps auf Bildschirmbreite begrenzt).
+- **1.13.2** – Galerie: Bildqualität – Logos pixelgenau und glatt, Milchglas ohne Körnung in voller Auflösung, Schrift und Symbole scharf.
 - **1.13.0** – Galerie: Zahl der Apps in der Leiste einstellbar (weniger = schlanker und etwas größer), lebendigere Bewegung (gleitende, sich dehnende Fläche mit Lichtstreif, Nachfedern, Zeiger-Magnet, Mausrad, gestaffeltes Alle Apps).
 - **1.12.0** – Darstellung „Galerie“ ersetzt „Glas“ (das ruckelte): Bild bildschirmfüllend, matte Leiste mit weißen Logos (unten oder links), Menü oben rechts, Alle Apps; weiße Logos automatisch oder eigene aus dem Web-Backend; drei eingebaute Hintergründe.
 - **1.11.0** – Glas überarbeitet: gerades Dock ohne Wölbung, gewählte App als Kachel mit Glanz und Schein, Leiste mit Eingängen links und Einstellungen rechts (Trennstrich), Glas mit Spiegelungen, Glaslinse am Zeiger mit Regenbogensaum, Symbole mit eigenem Hintergrund nahtlos.

@@ -1353,6 +1353,28 @@ async def main():
         perf = await pg.evaluate("""({bf: [...document.querySelectorAll('#ga, #ga *')].filter(n => { const b = getComputedStyle(n).backdropFilter; return b && b !== 'none'; }).length,
             run: document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty)})""")
         check("Galerie: sparsam – kein backdrop-filter, im Ruhezustand keine laufende Animation", perf['bf'] == 0 and not perf['run'], perf)
+        # Bildqualität: Logos 1 : 1 gezeichnet (+ Fassung für den Fokus-Zoom), Glas in voller Auflösung ohne Körnung,
+        # Name und Fläche auf ganzen Pixeln, Menü-Symbol wird nicht mitskaliert
+        await pg.evaluate("Lumen.S.focus = {row: 0, col: 1}; Lumen.home.applyFocus(true)"); await pg.wait_for_timeout(700)
+        q = await pg.evaluate("""(() => {
+            const cv = [...document.querySelectorAll('#ga-items .ga-lg')];
+            const one = cv.length > 0 && cv.every(c => c.width === parseFloat(c.style.width) && c.height === parseFloat(c.style.height));
+            const pop = [...document.querySelectorAll('#ga-items .ga-lg2')].every(c => Math.abs(c.width / parseFloat(c.style.width) - 1.1) < 0.03);
+            const fr = document.querySelector('#ga-frost canvas'), dock = document.getElementById('ga-dock').getBoundingClientRect();
+            const tint = getComputedStyle(document.getElementById('ga-tint')).backgroundImage;
+            const lab = getComputedStyle(document.getElementById('ga-label')).transform.match(/-?[\d.]+/g).map(Number);
+            const hl = getComputedStyle(document.getElementById('ga-dhl')).transform.match(/-?[\d.]+/g).map(Number);
+            return {one, pop, n2: document.querySelectorAll('#ga-items .ga-lg2').length,
+                    frost: fr.width === Math.ceil(dock.width) && fr.height === Math.ceil(dock.height), tint,
+                    whole: [lab[4], lab[5], hl[4], hl[5]].every(v => v === Math.round(v))};
+        })()""")
+        check("Galerie: Logos pixelgenau gezeichnet (keine hochgezogenen Mini-Symbole), Fokus-Fassung 1,1×", q['one'] and q['pop'] and q['n2'] > 0, q)
+        check("Galerie: Glas der Leiste in voller Auflösung, ohne Körnungsbild; Name und Fläche auf ganzen Pixeln", q['frost'] and q['tint'] == 'none' and q['whole'], q)
+        await pg.evaluate("Lumen.S.focus = {row: 1, col: 0}; Lumen.home.applyFocus(true)"); await pg.wait_for_timeout(600)
+        mi = await pg.evaluate("""(() => { const f = document.querySelector('.ga-mi.f .ga-mc');
+            return {mc: getComputedStyle(f).transform, bg: getComputedStyle(f, '::before').transform}; })()""")
+        check("Galerie: Menü – nur die Kreisfläche wächst, Symbol bleibt unskaliert (scharf)",
+              mi['mc'] in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and mi['bg'].startswith('matrix(1.08'), mi)
         # Animationen aus (Hauptschalter) → keine Bewegungs-Animationen
         await pg.evaluate("Lumen.prefs.anim.on = false; Lumen.anim.apply(); Lumen.S.focus = {row: 0, col: 0}; Lumen.home.applyFocus(true)")
         await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(60)
