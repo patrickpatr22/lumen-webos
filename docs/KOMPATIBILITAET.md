@@ -1,6 +1,6 @@
 # Kompatibilität
 
-**Stand:** November 2026, Lumen 1.12.0 · Lumen Leiste 1.2.4 · tvclean Update 12 · Installer 1.0
+**Stand:** November 2026, Lumen 1.13.0 · Lumen Leiste 1.2.4 · tvclean Update 12 · Installer 1.0
 
 | Zeichen | Bedeutung |
 |---|---|

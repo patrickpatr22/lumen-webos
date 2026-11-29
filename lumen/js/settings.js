@@ -80,11 +80,14 @@
       rows.push(
         { t: 'select', label: 'Leiste', opts: [['bottom', 'Unten'], ['left', 'Links']],
           get: function () { return g.dock; }, set: function (v) { g.dock = v; L.home.relayout(); } },
+        { t: 'select', label: 'Apps in der Leiste', opts: (g.dock === 'left' ? [4, 5, 6, 7] : [4, 5, 6, 7, 8]).map(function (n) { return [n, n + ' Apps']; }),
+          get: function () { return Math.min(+g.count || 8, g.dock === 'left' ? 7 : 8); },
+          set: function (v) { g.count = +v; L.home.relayout(); } },
         { t: 'select', label: 'Glas der Leiste', opts: [['dark', 'Dunkel getönt'], ['light', 'Hell']],
           get: function () { return g.tint; }, set: function (v) { g.tint = v; L.home.relayout(); } },
         { t: 'select', label: 'Logos', opts: [['auto', 'Weiß'], ['icon', 'App-Symbole in Farbe']],
           get: function () { return g.logos; }, set: function (v) { g.logos = v; L.home.refreshInfo(); } },
-        { t: 'note', label: 'Die weißen Logos entstehen aus den App-Symbolen. Eigene Logos lädst du im Web-Backend hoch (Apps → Logo) – sie erscheinen ebenfalls weiß. Apps verschieben: OK lange drücken → Verschieben.' }
+        { t: 'note', label: 'Weniger Apps machen die Leiste schlanker und ein wenig größer; alle übrigen findest du unter „Alle Apps“. Die weißen Logos entstehen aus den App-Symbolen, eigene lädst du im Web-Backend hoch (Apps → Logo). Apps verschieben: OK lange drücken → Verschieben.' }
       );
     }
     rows.push(

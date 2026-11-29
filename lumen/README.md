@@ -36,7 +36,7 @@ Links stehen die Kategorien, rechts die Optionen. Bei Auswahlfeldern öffnet OK 
 | Kategorie | Inhalt |
 |---|---|
 | Allgemein | Home-Taste (letzte Auswahl oder erste App), Source-Taste (Lumen · Eingänge, Lumen · Apps, Leiste über dem Bild), Bildschirmschoner, Version, IP des Fernsehers, Lumen neu laden |
-| Darstellung | Aufbau (Lumen klassisch oder Galerie; bei Galerie: Leiste unten/links, Glas dunkel/hell, Logos weiß/farbig), Hintergrund (App-Farbe, 6 Lumen-Designs, 3 eingebaute Bilder, eigene Bilder; Adresse zum Hochladen), Begrüßung (nur klassisch: Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
+| Darstellung | Aufbau (Lumen klassisch oder Galerie; bei Galerie: Leiste unten/links, Apps in der Leiste 4–8, Glas dunkel/hell, Logos weiß/farbig), Hintergrund (App-Farbe, 6 Lumen-Designs, 3 eingebaute Bilder, eigene Bilder; Adresse zum Hochladen), Begrüßung (nur klassisch: Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
 | Animationen | Hauptschalter. Tempo-Regler in Prozent für die App-Reihe und die Vorschaukarte (Links/Rechts, Standard 80 %). Einzeln wählbar: Start-Animation (wann und wie lang, mit gemessener Startzeit), Rückkehr mit Home, Vorschau-Wechsel (Einfliegen & Drehen, Aufsteigen, Kippen, Überblenden), Kachel-Auswahl, Zitat-Wechsel, Dauer-Effekte. Mit Vorschau zum Ausprobieren |
 | Vorschau | Inhalt der Karte, automatische Aufnahme, Live-Bild für HDMI, alle Bilder löschen |
 | Apps | ausgeblendete Apps zurückholen, Reihenfolge zurücksetzen, App-Liste neu laden |
@@ -164,6 +164,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.13.0** – Galerie: Zahl der Apps in der Leiste einstellbar (weniger = schlanker und etwas größer), lebendigere Bewegung (gleitende, sich dehnende Fläche mit Lichtstreif, Nachfedern, Zeiger-Magnet, Mausrad, gestaffeltes Alle Apps).
 - **1.12.0** – Darstellung „Galerie“ ersetzt „Glas“ (das ruckelte): Bild bildschirmfüllend, matte Leiste mit weißen Logos (unten oder links), Menü oben rechts, Alle Apps; weiße Logos automatisch oder eigene aus dem Web-Backend; drei eingebaute Hintergründe.
 - **1.11.0** – Glas überarbeitet: gerades Dock ohne Wölbung, gewählte App als Kachel mit Glanz und Schein, Leiste mit Eingängen links und Einstellungen rechts (Trennstrich), Glas mit Spiegelungen, Glaslinse am Zeiger mit Regenbogensaum, Symbole mit eigenem Hintergrund nahtlos.
 - **1.10.0** – Darstellung „Glas“: eigener Aufbau mit Bühne, Dock auf Glas mit flüssiger Wölbung, Kapseln, Raster und Glas mit echter Lichtbrechung (WebGL). Hintergrund-Upload über das Web-Backend wird vorab zugeschnitten.

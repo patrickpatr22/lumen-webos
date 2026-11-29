@@ -24,14 +24,14 @@
   // ------------------------------------------------------------------
   // Maße (1920 × 1080)
   // ------------------------------------------------------------------
-  var DOCK_MAX = 8, DOCK_MAX_V = 7, SLOT = 184, SLOT_V = 114, DOCK_T = 156, PAD = 16, DOCK_B = 74, DOCK_L = 76;
-  var HL_W = SLOT - 26, HL_H = DOCK_T - 30, HL_WV = DOCK_T - 30, HL_HV = SLOT_V - 12;
-  var LOGO = { w: 124, h: 70, area: 4400 }, LOGO_V = { w: 112, h: 60, area: 3600 };
+  // Grundmaße der Leiste; tatsächlich gilt Z (siehe dims): je nach Zahl der Apps etwas größer
+  var DOCK_MAX = 8, DOCK_MAX_V = 7, DOCK_B = 74, DOCK_L = 76;
+  var Z = null;
   var COLS = 6, GW = 248, GH = 152, GGAP = 32, GTOP = 232, GPITCH = GH + 78;
   var GLEFT = Math.round((1920 - (COLS * GW + (COLS - 1) * GGAP)) / 2);
   var GLOGO = { w: 150, h: 78, area: 5600 };
 
-  function prefs() { return L.prefs.galerie || (L.prefs.galerie = { dock: 'bottom', tint: 'dark', logos: 'auto' }); }
+  function prefs() { return L.prefs.galerie || (L.prefs.galerie = { dock: 'bottom', tint: 'dark', logos: 'auto', count: 8 }); }
   function vertical() { return prefs().dock === 'left'; }
 
   var D = null, active = false, moving = null, allOpen = false, gridDirty = true;
@@ -39,9 +39,19 @@
   var lastDock = 0, lastMenu = 0, geo = { x: 0, y: 0, w: 0, h: 0 };
 
   function apps() { return S.rows[0].items; }
-  function maxDock() { return vertical() ? DOCK_MAX_V : DOCK_MAX; }
+  function countPref() { var c = +prefs().count; return c >= 4 && c <= 8 ? c : 8; }
+  function maxDock() { return Math.min(countPref(), vertical() ? DOCK_MAX_V : DOCK_MAX); }
   function dockN() { return Math.min(maxDock(), apps().length); }
-  function dockLogo() { return vertical() ? LOGO_V : LOGO; }
+  // Weniger Apps → etwas größere Leiste: volle Leiste +6 %, je App weniger +2,5 % (bei vier Apps +16 %)
+  function scaleFor(n) { return 1.06 + Math.max(0, (vertical() ? DOCK_MAX_V : DOCK_MAX) - Math.max(4, n)) * 0.025; }
+  function dims() {
+    var s = scaleFor(dockN() || maxDock()), r = function (x) { return Math.round(x * s); };
+    Z = { s: s, slot: r(184), slotV: r(114), t: r(156), pad: r(16), radius: r(40), hlR: r(30) };
+    Z.hlW = Z.slot - r(26); Z.hlH = Z.t - r(30); Z.hlWV = Z.t - r(30); Z.hlHV = Z.slotV - r(12);
+    Z.logo = vertical() ? { w: 112 * s, h: 60 * s, area: 3600 * s * s } : { w: 124 * s, h: 70 * s, area: 4400 * s * s };
+    return Z;
+  }
+  function dockLogo() { return (Z || dims()).logo; }
 
   // ------------------------------------------------------------------
   // DOM
@@ -55,16 +65,17 @@
       '<div id="ga-top"></div>' +
       '<div id="ga-menu"></div>' +
       '<div id="ga-dock"><div id="ga-frost"><canvas width="480" height="270"></canvas></div><div id="ga-tint"></div>' +
-      '<div id="ga-dhl"></div><div id="ga-items"></div></div>' +
-      '<div id="ga-label"><span></span></div>' +
+      '<div id="ga-dhl"><i class="ga-hlb"></i></div><div id="ga-items"></div></div>' +
+      '<div id="ga-label"><span><b></b></span></div>' +
       '<div id="ga-all" hidden><canvas width="480" height="270"></canvas><div id="ga-all-tint"></div>' +
       '<div id="ga-all-head">Alle Apps</div><div id="ga-grid"></div></div>';
     document.body.insertBefore(root, document.getElementById('settings'));
+    document.addEventListener('wheel', onWheel, { passive: true });
     D = {
       root: root, top: root.querySelector('#ga-top'), menu: root.querySelector('#ga-menu'),
       dock: root.querySelector('#ga-dock'), frost: root.querySelector('#ga-frost canvas'),
       hl: root.querySelector('#ga-dhl'), items: root.querySelector('#ga-items'), label: root.querySelector('#ga-label'),
-      labelText: root.querySelector('#ga-label span'),
+      labelText: root.querySelector('#ga-label b'),
       all: root.querySelector('#ga-all'), allCv: root.querySelector('#ga-all canvas'), grid: root.querySelector('#ga-grid')
     };
   }
@@ -153,6 +164,7 @@
   function renderRows() {
     ensureDom();
     buildMenu();
+    dims();
     D.menu.textContent = '';
     menuEls = [];
     var sepDone = false, hasIn = menuList.some(function (x) { return x.kind === 'input'; });
@@ -211,6 +223,7 @@
       t.innerHTML = '<div class="ga-gf"><div class="ga-lbox"></div></div><div class="ga-gn"></div>';
       t.querySelector('.ga-gn').textContent = a.title;
       logoInto(t.querySelector('.ga-lbox'), a, GLOGO);
+      t.style.setProperty('--i', String(Math.min(i, 17)));
       placeGrid(t, i);
       bind(t, 0, i);
       D.grid.appendChild(t);
@@ -225,22 +238,24 @@
   function measure() {
     if (!D) return;
     var v = vertical(), n = Math.max(1, dockEls.length);
+    dims();
     D.root.classList.toggle('v', v);
     D.root.classList.toggle('light', prefs().tint === 'light');
-    if (v) geo = { w: DOCK_T, h: n * SLOT_V + 2 * PAD, x: DOCK_L, y: 0 };
-    else geo = { w: n * SLOT + 2 * PAD, h: DOCK_T, x: 0, y: 1080 - DOCK_B - DOCK_T };
+    if (v) geo = { w: Z.t, h: n * Z.slotV + 2 * Z.pad, x: DOCK_L, y: 0 };
+    else geo = { w: n * Z.slot + 2 * Z.pad, h: Z.t, x: 0, y: 1080 - DOCK_B - Z.t };
     if (v) geo.y = Math.round((1080 - geo.h) / 2);
     else geo.x = Math.round((1920 - geo.w) / 2);
     var s = D.dock.style;
-    s.left = geo.x + 'px'; s.top = geo.y + 'px'; s.width = geo.w + 'px'; s.height = geo.h + 'px';
+    s.left = geo.x + 'px'; s.top = geo.y + 'px'; s.width = geo.w + 'px'; s.height = geo.h + 'px'; s.borderRadius = Z.radius + 'px';
     D.frost.style.transform = 'translate3d(' + (-geo.x) + 'px,' + (-geo.y) + 'px,0)';
     dockEls.forEach(function (el, i) { placeDock(el, i); });
     var hs = D.hl.style;
-    hs.width = (v ? HL_WV : HL_W) + 'px'; hs.height = (v ? HL_HV : HL_H) + 'px';
+    hs.width = (v ? Z.hlWV : Z.hlW) + 'px'; hs.height = (v ? Z.hlHV : Z.hlH) + 'px'; hs.borderRadius = Z.hlR + 'px';
     applyFocus(true);
   }
   function slotOf(i) {
-    return vertical() ? { x: 0, y: PAD + i * SLOT_V, w: DOCK_T, h: SLOT_V } : { x: PAD + i * SLOT, y: 0, w: SLOT, h: DOCK_T };
+    var z = Z || dims();
+    return vertical() ? { x: 0, y: z.pad + i * z.slotV, w: z.t, h: z.slotV } : { x: z.pad + i * z.slot, y: 0, w: z.slot, h: z.t };
   }
   function placeDock(el, i) {
     var sl = slotOf(i), st = el.style;
@@ -315,33 +330,50 @@
     return allOpen ? gridEls[S.focus.col] : dockEls[S.focus.col];
   }
 
-  var decoTimer = null, labelTimer = null;
-  function applyFocus(instant) {
+  var decoTimer = null, lastHl = '', hlFlip = false, txtFlip = false, lastLabel = '';
+  function applyFocus(instant, dir) {
     if (!D) return;
     clampFocus();
-    var n = focusedNode();
-    if (S.focusedEl && S.focusedEl !== n) S.focusedEl.classList.remove('f');
+    var n = focusedNode(), prev = S.focusedEl;
+    if (prev && prev !== n) { prev.classList.remove('f'); magReset(); }
     if (n) n.classList.add('f');
     S.focusedEl = n;
     var inDock = S.focus.row === 0 && !allOpen && S.focus.col < dockEls.length;
     if (S.focus.row === 0 && !allOpen) lastDock = S.focus.col;
     if (S.focus.row === 1) lastMenu = S.focus.col;
-    // helle Fläche in der Leiste
-    var v = vertical(), sl = slotOf(clamp(inDock ? S.focus.col : lastDock, 0, Math.max(0, dockEls.length - 1)));
-    var hx = v ? (DOCK_T - HL_WV) / 2 : sl.x + (SLOT - HL_W) / 2, hy = v ? sl.y + (SLOT_V - HL_HV) / 2 : (DOCK_T - HL_H) / 2;
-    D.hl.classList.toggle('instant', !!instant);
+    // Nachbarn der gewählten App wölben sich ein wenig mit
+    dockEls.forEach(function (el, i) { el.classList.toggle('nb', inDock && Math.abs(i - S.focus.col) === 1); });
+    // helle Fläche in der Leiste: gleitet, dehnt sich unterwegs kurz und ein Lichtstreif läuft darüber
+    var z = Z || dims(), v = vertical(), sl = slotOf(clamp(inDock ? S.focus.col : lastDock, 0, Math.max(0, dockEls.length - 1)));
+    var hx = v ? (z.t - z.hlWV) / 2 : sl.x + (z.slot - z.hlW) / 2, hy = v ? sl.y + (z.slotV - z.hlHV) / 2 : (z.t - z.hlH) / 2;
+    var key = hx + ',' + hy, wasOn = D.hl.classList.contains('on');
+    D.hl.classList.toggle('instant', !!instant || !wasOn);
+    if (!instant && wasOn && inDock && key !== lastHl) {
+      hlFlip = !hlFlip;
+      D.hl.classList.remove(hlFlip ? 'sb' : 'sa');
+      D.hl.classList.add(hlFlip ? 'sa' : 'sb');
+      D.hl.classList.toggle('rev', (dir || 0) < 0);
+    }
+    lastHl = key;
     D.hl.style.transform = 'translate3d(' + hx + 'px,' + hy + 'px,0)';
     D.hl.classList.toggle('on', inDock);
     D.hl.classList.toggle('mv', !!moving && inDock);
-    // Name der App an der Leiste
-    var it = currentItem();
-    clearTimeout(labelTimer);
+    // Name der App: gleitet mit, neuer Name taucht kurz auf
+    var it = currentItem(), labelOn = D.label.classList.contains('on');
     if (inDock && it) {
-      D.labelText.textContent = it.title;
-      var lx = v ? geo.x + geo.w + 26 : geo.x + sl.x + SLOT / 2, ly = v ? geo.y + sl.y + SLOT_V / 2 : geo.y - 30;
+      if (it.title !== lastLabel) {
+        D.labelText.textContent = lastLabel = it.title;
+        if (!instant) {
+          txtFlip = !txtFlip;
+          D.labelText.classList.remove(txtFlip ? 'tb' : 'ta');
+          D.labelText.classList.add(txtFlip ? 'ta' : 'tb');
+        }
+      }
+      var lx = v ? geo.x + geo.w + 26 : geo.x + sl.x + z.slot / 2, ly = v ? geo.y + sl.y + z.slotV / 2 : geo.y - 30;
+      D.label.classList.toggle('instant', !!instant || !labelOn);
       D.label.style.transform = 'translate3d(' + lx + 'px,' + ly + 'px,0)';
       D.label.classList.add('on');
-    } else D.label.classList.remove('on');
+    } else { D.label.classList.remove('on'); lastLabel = ''; }
     if (allOpen) scrollGrid(instant);
     clearTimeout(decoTimer);
     if (instant) decorate();
@@ -371,6 +403,7 @@
   // ------------------------------------------------------------------
   function move(dx, dy) {
     S.userMoved = true;
+    magReset();
     if (moving) { moveApp(dx, dy); return; }
     if (allOpen) { gridMove(dx, dy); return; }
     var v = vertical();
@@ -380,6 +413,8 @@
         var j = S.focus.col + along;
         if (j < 0 || j >= dockN()) return bump(along);
         S.focus.col = j;
+        applyFocus(false, along);
+        return;
       } else if ((!v && dy < 0) || (v && dx > 0)) {
         if (!menuList.length) return;
         S.focus = { row: 1, col: clamp(lastMenu, 0, menuList.length - 1) };
@@ -438,8 +473,11 @@
     S.focus = { row: 0, col: col != null ? col : (S.focus.row === 0 ? S.focus.col : 0) };
     D.all.hidden = false;
     D.root.classList.add('all');
+    D.all.classList.remove('enter');
     void D.all.offsetWidth;
-    D.all.classList.add('in');
+    D.all.classList.add('in', 'enter');
+    clearTimeout(openAll.t);
+    openAll.t = setTimeout(function () { D.all.classList.remove('enter'); }, 1100);
     gridY = -1;
     applyFocus(true);
   }
@@ -544,6 +582,62 @@
   }
   function rebind(node, row, col) { node.dataset.row = String(row); node.dataset.col = String(col); }
 
+  // Magnetischer Zeiger: das gewählte Logo (und die helle Fläche) lehnt sich ein paar Pixel zum
+  // Magic-Remote-Zeiger hin – höchstens einmal pro Bild, nur transform über CSS-Variablen
+  var magEv = null, magRaf = 0, magEl = null;
+  function onPointer(e) {
+    if (!active) return;
+    magEv = e;
+    if (!magRaf) magRaf = requestAnimationFrame(magFrame);
+  }
+  function magFrame() {
+    magRaf = 0;
+    var e = magEv, n = S.focusedEl;
+    if (!e || !n || S.mode !== 'home' || moving || !document.body.classList.contains('anim')) { magReset(); return; }
+    var r = n.getBoundingClientRect();
+    if (!r.width) { magReset(); return; }
+    var mx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), my = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    if (Math.abs(mx) > 1.2 || Math.abs(my) > 1.2) { magReset(); return; }
+    if (magEl && magEl !== n) magReset();
+    magEl = n;
+    var x = clamp(mx, -1, 1).toFixed(3), y = clamp(my, -1, 1).toFixed(3);
+    n.classList.add('mag');
+    n.style.setProperty('--mx', x); n.style.setProperty('--my', y);
+    if (n.classList.contains('ga-di')) {
+      D.hl.classList.add('mag');
+      D.hl.style.setProperty('--mx', x); D.hl.style.setProperty('--my', y);
+    }
+  }
+  function magReset() {
+    if (magEl) { magEl.classList.remove('mag'); magEl.style.removeProperty('--mx'); magEl.style.removeProperty('--my'); magEl = null; }
+    if (D) { D.hl.classList.remove('mag'); D.hl.style.removeProperty('--mx'); D.hl.style.removeProperty('--my'); }
+  }
+
+  // Mausrad der Magic Remote: blättert durch Leiste, Menü und Raster
+  var wheelAcc = 0, wheelAt = 0;
+  function onWheel(e) {
+    if (!active || S.mode !== 'home' || moving) return;
+    var now = Date.now();
+    if (now - wheelAt > 450) wheelAcc = 0;
+    wheelAcc += e.deltaY || e.deltaX || 0;
+    if (Math.abs(wheelAcc) < 40 || now - wheelAt < 110) return;
+    var d = wheelAcc > 0 ? 1 : -1;
+    wheelAcc = 0; wheelAt = now;
+    S.userMoved = true;
+    if (allOpen) { if (d < 0 && S.focus.col < COLS) { bump(-1); return; } gridMove(0, d); return; }
+    var v = vertical(), menuV = v && S.focus.row === 1;
+    move(v || menuV ? 0 : d, v || menuV ? d : 0);
+  }
+
+  // OK: das Logo gibt kurz nach, als würde man es antippen
+  function press(n) {
+    if (!n) return;
+    n.classList.remove('press');
+    void n.offsetWidth;
+    n.classList.add('press');
+    setTimeout(function () { n.classList.remove('press'); }, 400);
+  }
+
   // ------------------------------------------------------------------
   // Schnittstelle wie home.js
   // ------------------------------------------------------------------
@@ -553,6 +647,7 @@
     if (item.id === 'allapps') { openAll(0); return; }
     if (item.id === 'bg') { L.ui.openSettings('look', 'Hintergrund'); return; }
     var fromGrid = allOpen && item.kind === 'app';
+    press(S.focusedEl);
     if (L.classic) L.classic.activate(item);
     // nach dem Start einer App aus dem Raster: bei der Rückkehr wieder die Leiste
     if (fromGrid) setTimeout(function () { closeAll(true); }, 700);
@@ -623,13 +718,13 @@
     move: move, activate: activate, longPress: longPress, launch: launch, focusById: focusById, rerender: rerender,
     relayout: relayout, goFirst: goFirst, updateArt: function () {}, replayArt: function () {},
     setAmbient: function (c) { if (L.classic) L.classic.setAmbient(c); }, fitTitle: function () {},
-    onPointer: function () {}, pointerIdle: function () {}, magReset: function () {},
+    onPointer: onPointer, pointerIdle: magReset, magReset: magReset,
     paintFace: function (face, item, tile) { if (L.classic) L.classic.paintFace(face, item, tile); },
     refreshInfo: refreshLogos, visibleImages: visibleImages,
     onBg: function () { if (active) updateFrost(); }, startMove: startMove, moving: function () { return moving; },
     overlay: overlay, enter: enter, leave: leave, onVisible: function () {},
     allOpen: function () { return allOpen; }, openAll: openAll, closeAll: closeAll, menu: function () { return menuList; },
-    maxDock: maxDock
+    maxDock: maxDock, scale: function () { return (Z || dims()).s; }
   };
 
   // ------------------------------------------------------------------

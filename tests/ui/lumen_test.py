@@ -1211,11 +1211,19 @@ async def main():
         check("Galerie: Logos weiß aus den Symbolen (Platte, Abzeichen, freie Form), Foto-Symbol farbig",
               len(whites) == 6 and all(x['ink'] > 200 and x['bad'] == 0 for x in whites) and lg[4].get('ico'), lg)
         check("Galerie: eigenes Logo aus dem Web-Backend geht vor (breit statt „N“)", lg[1].get('w', 0) > 2.2 * lg[1].get('h', 1), lg[1])
-        check("Galerie: Logos gleich gewichtet – keins höher als 70 px, keins breiter als 124 px",
-              all(x['cssH'] <= 70.5 and x['cssW'] <= 124.5 for x in whites), [(x['cssW'], x['cssH']) for x in whites])
-        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(500)
+        sc_ = await pg.evaluate("Lumen.galerie.scale()")
+        check("Galerie: Leiste ein wenig größer (7 Apps: +8,5 %), Logos gleich gewichtet",
+              abs(sc_ - 1.085) < 1e-6 and all(x['cssH'] <= 70 * sc_ + 0.5 and x['cssW'] <= 124 * sc_ + 0.5 for x in whites), [sc_, [(x['cssW'], x['cssH']) for x in whites]])
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(60)
+        mo = await pg.evaluate("""({hl: document.getElementById('ga-dhl').className, txt: document.querySelector('#ga-label b').className,
+            run: document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty)})""")
+        await pg.wait_for_timeout(700)
         s1 = await gst(pg)
-        check("Galerie: rechts → helle Fläche gleitet zur 2. App, Name darüber", s1['col'] == 1 and s1['fdock'] == 1 and s1['hlOn'] and 'translate3d(213px' in s1['hl'] and s1['label'] == 'Netflix' and s1['labelOn'], s1)
+        pos = await pg.evaluate("""(() => { const h = document.querySelector('#ga-dhl .ga-hlb').getBoundingClientRect(), d = document.querySelectorAll('#ga-items .ga-di')[1].getBoundingClientRect();
+            return [h.left + h.width / 2, d.left + d.width / 2]; })()""")
+        check("Galerie: rechts → helle Fläche gleitet zur 2. App, Name darüber", s1['col'] == 1 and s1['fdock'] == 1 and s1['hlOn'] and abs(pos[0] - pos[1]) < 3 and s1['label'] == 'Netflix' and s1['labelOn'], [s1, pos])
+        check("Galerie: Bewegung – Fläche dehnt sich unterwegs, Lichtstreif läuft darüber, neuer Name taucht auf",
+              ('sa' in mo['hl'].split() or 'sb' in mo['hl'].split()) and any(n.startswith('gaStretch') for n in mo['run']) and any(n.startswith('gaSheen') for n in mo['run']) and mo['txt'] in ('ta', 'tb'), mo)
         await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(500)
         s2 = await gst(pg)
         lab = await pg.evaluate("+getComputedStyle(document.querySelector('#ga-menu .ga-mi.f .ga-ml')).opacity")
@@ -1233,10 +1241,13 @@ async def main():
         check("Galerie: „Hintergrund“ im Menü → Anpassen › Darstellung, gleich auf der Zeile Hintergrund", it == 'bg' and se['mode'] == 'settings' and se['st']['cat'] == 'look' and se['row'] == 'Hintergrund', [it, se])
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
         await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(200)
-        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(700)
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(90)
+        stag = await pg.evaluate("document.getAnimations().filter(a => a.playState === 'running' && a.animationName === 'gaTileIn').length")
+        await pg.wait_for_timeout(1100)
         s3 = await gst(pg)
         tiles = await pg.evaluate("document.querySelectorAll('#ga-grid .ga-gt').length")
-        check("Galerie: „Alle Apps“ → Raster mit allen Apps, Auswahl auf der ersten", s3['all'] and s3['row'] == 0 and s3['col'] == 0 and s3['fgrid'] == 0 and tiles == 7, [s3, tiles])
+        check("Galerie: „Alle Apps“ → Raster mit allen Apps (taucht gestaffelt auf), Auswahl auf der ersten",
+              s3['all'] and s3['row'] == 0 and s3['col'] == 0 and s3['fgrid'] == 0 and tiles == 7 and stag >= 6, [s3, tiles, stag])
         await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(200); await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(400)
         s4 = await gst(pg)
         check("Galerie: im Raster rechts und runter (letzte Reihe nur teils gefüllt)", s4['all'] and s4['col'] == 6 and s4['fgrid'] == 6, s4)
@@ -1249,10 +1260,28 @@ async def main():
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(600)
         s6 = await gst(pg)
         check("Galerie: runter in der Leiste öffnet Alle Apps, Zurück schließt es", down and not s6['all'] and s6['row'] == 0 and await pg.evaluate("Lumen.S.mode") == 'home', [down, s6])
+        # Mausrad der Magic Remote
+        await pg.evaluate("document.dispatchEvent(new WheelEvent('wheel', {deltaY: 120}))"); await pg.wait_for_timeout(250)
+        w1 = await gst(pg)
+        await pg.evaluate("document.dispatchEvent(new WheelEvent('wheel', {deltaY: -120}))"); await pg.wait_for_timeout(250)
+        w2 = await gst(pg)
+        check("Galerie: Mausrad der Magic Remote blättert durch die Leiste", w1['col'] == 1 and w2['col'] == 0 and w2['row'] == 0 and not w2['all'], [w1['col'], w2['col']])
+        # Zeiger zieht das gewählte Logo ein Stück mit
+        r0 = await pg.evaluate("(() => { const b = document.querySelectorAll('#ga-items .ga-di')[0].getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })()")
+        await pg.mouse.move(r0[0] + r0[2] * 0.5, r0[1] + r0[3] * 0.5); await pg.wait_for_timeout(120)
+        await pg.mouse.move(r0[0] + r0[2] * 0.88, r0[1] + r0[3] * 0.5); await pg.wait_for_timeout(300)
+        mg = await pg.evaluate("""(() => { const n = document.querySelectorAll('#ga-items .ga-di')[0];
+            return {mx: +n.style.getPropertyValue('--mx'), mag: n.classList.contains('mag'), hl: +document.getElementById('ga-dhl').style.getPropertyValue('--mx'), col: Lumen.S.focus.col}; })()""")
+        await pg.mouse.move(1915, 6); await pg.wait_for_timeout(150)
+        await pg.evaluate("document.dispatchEvent(new CustomEvent('cursorStateChange', {detail: {visibility: false}}))")
+        mg2 = await pg.evaluate("document.querySelectorAll('#ga-items .ga-di')[0].style.getPropertyValue('--mx')")
+        check("Galerie: Zeiger zieht das gewählte Logo und die Fläche ein Stück mit, danach zurück", mg['mag'] and mg['mx'] > 0.5 and mg['hl'] > 0.5 and mg['col'] == 0 and mg2 == '', [mg, mg2])
         n0 = len(await pg.evaluate("window.__calls"))
-        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(120)
+        pr = await pg.evaluate("document.getAnimations().filter(a => a.animationName === 'gaPress').length")
+        await pg.wait_for_timeout(200)
         calls = (await pg.evaluate("window.__calls"))[n0:]
-        check("Galerie: OK startet die gewählte App", any('applicationManager/launch' in c and 'youtube.leanback.v4' in c for c in calls), calls[-3:])
+        check("Galerie: OK startet die gewählte App (Logo gibt kurz nach)", any('applicationManager/launch' in c and 'youtube.leanback.v4' in c for c in calls) and pr >= 1, [calls[-3:], pr])
         await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(200)
         await pg.evaluate("Lumen.S.focus = {row: 1, col: 0}; Lumen.home.applyFocus(true)")
         n0 = len(await pg.evaluate("window.__calls"))
@@ -1288,7 +1317,7 @@ async def main():
         await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(500)
         txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note, .set-head')].map(n => n.textContent.trim()).join(' | ')")
         check("Galerie: Einstellungen – Darstellung, Leiste, Glas, Logos; eingebaute Bilder; keine Begrüßung",
-              'Galerie – Bild mit Leiste' in txt and 'Leiste' in txt and 'Glas der Leiste' in txt and 'Logos' in txt and 'Bild: Gipfel' in txt and 'Begrüßung' not in txt, txt[:400])
+              'Galerie – Bild mit Leiste' in txt and 'Apps in der Leiste' in txt and 'Glas der Leiste' in txt and 'Logos' in txt and 'Bild: Gipfel' in txt and 'Begrüßung' not in txt, txt[:400])
         await pg.evaluate("Lumen.ui.closeSettings()"); await pg.wait_for_timeout(300)
         # Leiste links
         await pg.evaluate("Lumen.prefs.galerie.dock = 'left'; Lumen.home.relayout(); Lumen.S.focus = {row: 0, col: 0}; Lumen.home.applyFocus(true)")
@@ -1304,11 +1333,27 @@ async def main():
               v['v'] and v['h'] > v['w'] and v['left'] < 100 and v['n'] == 7 and v['mBottom'] > 950 and v['mRight'] > 1800 and v['time'] > 1500 and vd['col'] == 1 and vr['row'] == 1, [v, vd['col'], vr['row']])
         await pg.evaluate("Lumen.prefs.galerie.dock = 'bottom'; Lumen.prefs.galerie.tint = 'light'; Lumen.home.relayout()"); await pg.wait_for_timeout(300)
         check("Galerie: helles Glas wählbar", await pg.evaluate("document.getElementById('ga').classList.contains('light') && !document.getElementById('ga').classList.contains('v')"))
+        # Zahl der Apps in der Leiste: weniger = schlanker und etwas größer
+        b5 = await pg.evaluate("({h: document.getElementById('ga-dock').offsetHeight, w: document.getElementById('ga-dock').offsetWidth, s: Lumen.galerie.scale()})")
+        await pg.evaluate("Lumen.prefs.galerie.count = 5; Lumen.home.relayout()"); await pg.wait_for_timeout(300)
+        c5 = await pg.evaluate("""({n: document.querySelectorAll('#ga-items .ga-di').length, h: document.getElementById('ga-dock').offsetHeight, w: document.getElementById('ga-dock').offsetWidth,
+            s: Lumen.galerie.scale(), all: Lumen.S.rows[0].items.length})""")
+        await pg.evaluate("Lumen.prefs.galerie.count = 4; Lumen.home.relayout()"); await pg.wait_for_timeout(200)
+        c4 = await pg.evaluate("Lumen.galerie.scale()")
+        await pg.evaluate("Lumen.prefs.galerie.count = 8; Lumen.home.relayout()"); await pg.wait_for_timeout(200)
+        check("Galerie: „Apps in der Leiste“ 5 → schlanker und ein wenig größer, bei 4 höchstens +16 %, übrige unter Alle Apps",
+              c5['n'] == 5 and c5['w'] < b5['w'] and c5['h'] > b5['h'] and abs(c5['s'] - 1.135) < 1e-6 and abs(c4 - 1.16) < 1e-6 and c5['all'] == 7, [b5, c5, c4])
         # sparsam: kein backdrop-filter, keine laufenden Animationen im Ruhezustand
         await pg.wait_for_timeout(1500)
         perf = await pg.evaluate("""({bf: [...document.querySelectorAll('#ga, #ga *')].filter(n => { const b = getComputedStyle(n).backdropFilter; return b && b !== 'none'; }).length,
             run: document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty)})""")
         check("Galerie: sparsam – kein backdrop-filter, im Ruhezustand keine laufende Animation", perf['bf'] == 0 and not perf['run'], perf)
+        # Animationen aus (Hauptschalter) → keine Bewegungs-Animationen
+        await pg.evaluate("Lumen.prefs.anim.on = false; Lumen.anim.apply(); Lumen.S.focus = {row: 0, col: 0}; Lumen.home.applyFocus(true)")
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(60)
+        aoff = await pg.evaluate("document.getAnimations().filter(a => a.playState === 'running' && a.animationName).map(a => a.animationName)")
+        await pg.evaluate("Lumen.prefs.anim.on = true; Lumen.anim.apply()")
+        check("Galerie: Animationen aus → keine Bewegungs-Animationen", not aoff, aoff)
         # App-Farbe/Design: kein Bild → kein mattes Bild, ruhige Tönung
         await pg.evaluate("Lumen.bg.set('design:aurora')"); await pg.wait_for_timeout(500)
         check("Galerie: Hintergrund ohne Bild (Design) → Leiste nur getönt", not await pg.evaluate("document.getElementById('ga').classList.contains('frosted')"))

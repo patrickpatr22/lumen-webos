@@ -6,7 +6,7 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.12.0';
+  L.VERSION = '1.13.0';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
   L.PREF_VERSION = 17;
@@ -62,7 +62,7 @@
       },
       backend: { on: false },
       layout: 'classic',           // Darstellung: classic (Lumen) | galerie (Bild mit Leiste, eigener Aufbau)
-      galerie: { dock: 'bottom', tint: 'dark', logos: 'auto' },   // Leiste: bottom | left · Glas: dark | light · Logos: auto | icon
+      galerie: { dock: 'bottom', tint: 'dark', logos: 'auto', count: 8 },   // Leiste: bottom | left · Glas: dark | light · Logos: auto | icon · Apps in der Leiste: 4 … 8
       bg: 'accent',                // Hintergrund: accent | wall:<id> | design:<id> | image:<datei>
       bgStamp: 0,                  // wann zuletzt gewählt (Abgleich mit dem Web-Backend)
       pv: L.PREF_VERSION

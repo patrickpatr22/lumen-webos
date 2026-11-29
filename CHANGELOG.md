@@ -1,5 +1,24 @@
 # Änderungen
 
+## 2026-11-29 – Lumen 1.13.0: Galerie – Leiste in der Größe einstellbar, lebendigere Bewegung
+
+- **Apps in der Leiste** (Anpassen → Darstellung): 4 bis 8 Apps (Leiste links: 4 bis 7). Die übrigen
+  stehen unter „Alle Apps“. Je weniger Apps, desto größer die Leiste – behutsam: volle Leiste +6 %
+  gegenüber 1.12, je App weniger +2,5 %, bei vier Apps +16 %. Logos, Abstände und Rundungen wachsen mit.
+- **Mehr Bewegung, aus einem Guss** (nur `transform`/`opacity`, kurze Einmal-Animationen, im
+  Ruhezustand läuft weiterhin nichts; „Animationen aus“ schaltet alles ab):
+  - die helle Fläche gleitet mit leichtem Nachfedern, dehnt sich unterwegs kurz wie ein Tropfen und
+    ein Lichtstreif läuft in Bewegungsrichtung darüber
+  - das gewählte Logo springt mit Nachfedern auf, die Nachbarn wölben sich ein wenig mit
+  - der App-Name gleitet mit der Fläche, ein neuer Name taucht kurz auf
+  - Menü oben rechts: Kreis federt auf, Symbol zuckt kurz, Name gleitet herein
+  - Alle Apps baut sich gestaffelt auf, die Auswahl federt
+  - OK: das Logo gibt kurz nach, wie angetippt; am Ende der Reihe federt es zurück
+  - Magic Remote: das gewählte Logo, die Fläche und die Kachel lehnen sich ein paar Pixel zum
+    Zeiger hin; das Mausrad blättert durch Leiste, Menü und Raster
+- Tests: Zahl der Apps und Größe, Bewegung, Mausrad, Zeiger, gestaffeltes Raster, Animationen aus –
+  282 Prüfungen.
+
 ## 2026-11-29 – Lumen 1.12.0: Darstellung „Galerie“ statt „Glas“
 
 Rückmeldung: Das Glas ruckelt auf dem Fernseher und braucht zu viel Leistung. Gewünscht: ein ruhiger,
