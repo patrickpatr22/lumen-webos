@@ -873,7 +873,7 @@ async def main():
         APPS_J = json.dumps([{"id": "youtube.leanback.v4", "title": "YouTube", "color": "#e00", "icon": None},
                              {"id": "netflix", "title": "Netflix", "color": "#b00", "icon": None},
                              {"id": "spotify-beehive", "title": "Spotify", "color": "#1db954", "icon": None}])
-        def leiste_fake(params, running=None, devices=None, panel=None, fg=None):
+        def leiste_fake(params, running=None, devices=None, panel=None, fg=None, look=None):
             return FAKE.replace('%PARAMS%', json.dumps(json.dumps(params))).replace('%BOOTID%', '""').replace('%LISTING%', '""') + """
           window.__closed = 0; window.close = function(){ window.__closed++; };
           window.FG_LOG = %FG%;
@@ -887,12 +887,14 @@ async def main():
                 if (cmd.indexOf('inputs.json') >= 0 && cmd.indexOf('apps.json') >= 0) {
                   window.__execs.push(cmd); reply({returnValue: true, stdoutString: %INPUTS% + '\\n@@\\n' + %APPS% + '\\n@@\\n' + (window.FG_LOG != null ? window.FG_LOG + '\\n@@\\n' : '') + 'ok'}); return; }
                 if (cmd.indexOf('closeByAppId') >= 0) { window.__execs.push(cmd); reply({returnValue: true, stdoutString: window.CLOSE_OUT || 'closed'}); return; }
+                if (%LOOK% != null && cmd.indexOf('look.json') >= 0) { window.__execs.push(cmd); reply({returnValue: true, stdoutString: %LOOK%}); return; }
+                if (cmd.indexOf('/cache/wall.') >= 0) { window.__execs.push(cmd); reply({returnValue: true, stdoutString: '1700000000'}); return; }
                 if (PANEL && cmd.indexOf('getSystemSettings') >= 0) { window.__execs.push(cmd); reply({returnValue: true, stdoutString: PANEL}); return; }
               }
               if (window.__RUN && uri.indexOf('applicationManager/running') >= 0) { window.__calls.push(uri); reply({returnValue: true, running: window.__RUN}); return; }
               if (DEVICES && uri.indexOf('getAllInputStatus') >= 0) { window.__calls.push(uri); reply({returnValue: true, devices: DEVICES}); return; }
               return orig.apply(this, arguments); }; })();""".replace('%RUN%', json.dumps(running)).replace('%DEV%', json.dumps(devices)) \
-                .replace('%PANEL%', json.dumps(panel)).replace('%FG%', json.dumps(fg)).replace('%INPUTS%', json.dumps(INPUTS_J)).replace('%APPS%', json.dumps(APPS_J))
+                .replace('%PANEL%', json.dumps(panel)).replace('%FG%', json.dumps(fg)).replace('%LOOK%', json.dumps(look)).replace('%INPUTS%', json.dumps(INPUTS_J)).replace('%APPS%', json.dumps(APPS_J))
 
         async def leiste_page(params, **kw):
             c = await b.new_context(viewport={"width": 1920, "height": 1080})
@@ -1078,6 +1080,73 @@ async def main():
         ex = await lp.evaluate("window.__execs.filter(c => c.indexOf('turnOffScreen') >= 0)")
         check("Bildschirm aus: turnOffScreen, Seitenleiste schließt", ex and await lp.evaluate("window.__closed") == 1, ex)
         check("keine Seitenfehler (Schnelleinstellungen)", not lerrs, lerrs)
+        await ctx.close()
+
+        # ---------- 11b. Leiste im Stil von Lumens Startbildschirm ----------
+        check("weiße Logos: logos.js in der Leiste ist dieselbe Datei wie in Lumen",
+              open(os.path.join(REPO, 'leiste/js/logos.js')).read() == open(os.path.join(REPO, 'lumen/js/logos.js')).read())
+        LDIR = os.environ.get("LEISTE_DIR", os.path.join(REPO, "leiste"))
+        os.makedirs(LDIR + '/cache', exist_ok=True)
+        subprocess.run(['cp', os.path.join(HERE, 'fixtures', 'icon-wordmark.png'), LDIR + '/cache/icon-wordmark.png'])
+        APPS_J = json.dumps([{"id": "youtube.leanback.v4", "title": "YouTube", "color": "#e00", "icon": "icon-wordmark.png"},
+                             {"id": "netflix", "title": "Netflix", "color": "#b00", "icon": "icon-wordmark.png"},
+                             {"id": "spotify-beehive", "title": "Spotify", "color": "#1db954", "icon": None}])
+        LOOK_J = '{"tint":"dark","logos":"auto","wall":null}\n@@\n{"netflix":{"logo":"icon"}}\n@@\nend'
+        ctx, lp, lerrs = await leiste_page({"from": "netflix"}, look=LOOK_J, running=[{"id": "netflix"}, {"id": "youtube.leanback.v4"}],
+            devices=[{"appId": "com.webos.app.hdmi1", "hdmiPlugIn": True}, {"appId": "com.webos.app.hdmi2", "hdmiPlugIn": False}])
+        await lp.wait_for_timeout(700)
+        g1 = await lp.evaluate("""(() => { const bar = document.getElementById('bar'), f = document.querySelector('#bar .chip.is-focused');
+            const num = s => (getComputedStyle(s).transform.match(/-?[\\d.]+/g) || [0,0,0,0,0,0]).map(Number);
+            const hl = num(document.querySelector('#bar .hl')), lb = num(document.getElementById('bar-label')), r = bar.getBoundingClientRect(), Z = LeisteBar.dims();
+            const name = document.querySelector('#bar-label .bl-name').getBoundingClientRect(), fr = f.getBoundingClientRect();
+            return {widths: [...document.querySelectorAll('#bar .chip')].map(c => c.offsetWidth), slot: Z.slot, t: Z.t, mid: r.left + r.width / 2,
+              whole: r.left === Math.round(r.left) && hl[4] === Math.round(hl[4]) && lb[4] === Math.round(lb[4]),
+              ftr: getComputedStyle(f).transform, hlx: hl[4], fx: f.offsetLeft, fw: f.offsetWidth, hlw: Z.hlW,
+              label: document.querySelector('#bar-label .bl-name').textContent, labelMid: name.left + name.width / 2, fMid: fr.left + fr.width / 2,
+              pill: getComputedStyle(document.querySelector('#bar-label .bl-x')).display,
+              text: getComputedStyle(document.querySelector('#bar .chip-text')).display,
+              off: [...document.querySelectorAll('#bar .chip.off .chip-title')].map(n => n.textContent),
+              look: JSON.parse(localStorage.getItem('leiste.look') || 'null')}; })()""")
+        check("Source-Leiste wie Lumens Leiste: gleich große Plätze (Maße wie unten in Lumen), mittig auf ganzen Pixeln, Auswahl nicht skaliert",
+              len(set(g1['widths'])) == 1 and g1['widths'][0] == g1['slot'] and g1['whole'] and abs(g1['mid'] - 960) <= 1 and g1['ftr'] in ('none', 'matrix(1, 0, 0, 1, 0, 0)'), g1)
+        check("Source-Leiste: Name nur über der Auswahl (mittig), bei Apps „Schließen“ daneben; helle Fläche auf dem Platz",
+              g1['text'] == 'none' and g1['label'] == 'Netflix' and abs(g1['labelMid'] - g1['fMid']) <= 2 and g1['pill'] == 'flex'
+              and abs(g1['hlx'] - (g1['fx'] + (g1['fw'] - g1['hlw']) / 2)) <= 1, g1)
+        check("Source-Leiste: nicht verbundener Eingang blass; Aussehen aus Lumen gemerkt", g1['off'] == ['PlayStation'] and g1['look'] and g1['look']['tint'] == 'dark', g1)
+        await lp.keyboard.press("ArrowRight"); await lp.wait_for_timeout(120)
+        g2 = await lp.evaluate("""(() => { const hl = document.querySelector('#bar .hl'); return {cls: hl.className,
+            anim: document.getAnimations().map(a => a.animationName).filter(Boolean), label: document.querySelector('#bar-label .bl-name').textContent}; })()""")
+        check("Source-Leiste: Fläche gleitet weiter, dehnt sich kurz, Lichtstreif; Name wechselt mit",
+              ('sa' in g2['cls'] or 'sb' in g2['cls']) and any(a.startswith('lgStretch') for a in g2['anim']) and g2['label'] == 'YouTube', g2)
+        await lp.wait_for_timeout(700)
+        g3 = await lp.evaluate("""(() => { const by = t => [...document.querySelectorAll('#bar .chip')].find(c => c.querySelector('.chip-title').textContent === t);
+            const yt = by('YouTube'), nf = by('Netflix'), cv = yt && yt.querySelector('.chip-lg'), c2 = yt && yt.querySelector('.chip-lg2');
+            return {logo: !!cv && cv.width === parseFloat(cv.style.width), pop: !!c2 && Math.abs(c2.width / parseFloat(c2.style.width) - 1.1) < 0.04,
+              nf: nf && nf.classList.contains('no-logo')}; })()""")
+        check("Source-Leiste: Apps mit weißem Logo, pixelgenau; „farbiges Symbol“ aus Lumen gilt auch hier", g3['logo'] and g3['pop'] and g3['nf'], g3)
+        await lp.keyboard.press("ArrowUp"); await lp.wait_for_timeout(150)
+        xs = await lp.evaluate("document.getElementById('bar-label').classList.contains('x-sel')")
+        check("Source-Leiste: Hoch färbt „Schließen“ rot", xs)
+        check("keine Seitenfehler (Source-Leiste)", not lerrs, lerrs)
+        await ctx.close()
+        ctx, lp, lerrs = await leiste_page({"mode": "settings", "from": "netflix"}, panel=PANEL, look=LOOK_J)
+        await lp.wait_for_timeout(500)
+        gp = await lp.evaluate("""(() => { const f = document.querySelector('#panel .p-tile.is-focused'), P = document.getElementById('panel');
+            return {glass: P.classList.contains('glass'), frosted: P.classList.contains('frosted'), tr: getComputedStyle(f).transform, bg: getComputedStyle(f).backgroundImage,
+              before: getComputedStyle(f, '::before').transform, title: getComputedStyle(document.querySelector('.p-title')).textTransform}; })()""")
+        check("Schnelleinstellungen im Stil des Startbildschirms: Glas, Kachel unskaliert, nur die Fläche federt; über einer App getönt",
+              gp['glass'] and not gp['frosted'] and gp['tr'] in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and gp['bg'] == 'none' and gp['before'].startswith('matrix(1.02') and gp['title'] == 'none', gp)
+        await ctx.close()
+        # über Lumen: das Hintergrundbild weich hinter dem Glas (wie Lumens Leiste)
+        subprocess.run(['cp', os.path.join(HERE, 'fixtures', 'demo-a.jpg'), LDIR + '/cache/wall.jpg'])
+        LOOK_W = '{"tint":"dark","logos":"auto","wall":"/x/img/walls/gipfel.jpg"}\n@@\n{}\n@@\nend'
+        ctx, lp, lerrs = await leiste_page({"mode": "settings", "from": "de.lumenhome.launcher"}, panel=PANEL, look=LOOK_W)
+        await lp.wait_for_timeout(800)
+        gw = await lp.evaluate("""(() => { const P = document.getElementById('panel'), cv = P.querySelector('canvas.frost');
+            return {frosted: P.classList.contains('frosted'), cv: !!cv && cv.width === P.offsetWidth && cv.height === P.offsetHeight,
+              wall: (JSON.parse(localStorage.getItem('leiste.look') || '{}').wall || ''), copy: window.__execs.some(c => c.indexOf('gipfel.jpg') >= 0 && c.indexOf('cp -f') >= 0)}; })()""")
+        check("über Lumen: Milchglas aus dem Hintergrundbild (aus Lumen übernommen), so groß wie die Fläche", gw['frosted'] and gw['cv'] and gw['wall'].startswith('cache/wall.jpg') and gw['copy'], gw)
+        check("keine Seitenfehler (Schnelleinstellungen Glas)", not lerrs, lerrs)
         await ctx.close()
 
         PANEL_LCD = PANEL.replace("\n@@\napp:", "\n@@\n" + json.dumps({"returnValue": True, "modelName": "55QNED826RE"}) + "\n@@\napp:")
@@ -1392,6 +1461,10 @@ async def main():
         await pg.evaluate("Lumen.layout.set('galerie')"); await pg.wait_for_timeout(700)
         c2 = await pg.evaluate("({cls: document.body.className, dock: document.querySelectorAll('#ga-items .ga-di').length, time: document.getElementById('time').parentNode.id})")
         check("… und zurück auf Galerie", 'layout-galerie' in c2['cls'] and c2['dock'] == 7 and c2['time'] == 'ga-top', c2)
+        await pg.evaluate("Lumen.bg.set('wall:abend')"); await pg.wait_for_timeout(700)
+        lk = await pg.evaluate("window.__execs.filter(c => c.indexOf('look.json') >= 0).pop() || ''")
+        check("Lumen teilt Glas, Logos und Hintergrundbild mit der Leiste (look.json)", '"tint":"dark"' in lk and '"logos":"auto"' in lk and 'img/walls/abend.jpg"' in lk, lk[-200:])
+        await pg.evaluate("Lumen.bg.set('wall:gipfel')"); await pg.wait_for_timeout(300)
         await pg.evaluate("window.__setHidden(true)"); await pg.wait_for_timeout(300)
         await pg.evaluate("window.__setHidden(false)"); await pg.wait_for_timeout(600)
         check("keine Seitenfehler (Galerie)", not errs, errs)

@@ -6,7 +6,7 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.13.2';
+  L.VERSION = '1.13.3';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
   L.PREF_VERSION = 17;
@@ -116,6 +116,7 @@
   L.prefs = loadPrefs();
   L.savePrefs = function () {
     try { localStorage.setItem(L.PREF_KEY, JSON.stringify(L.prefs)); } catch (e) { /* ignorieren */ }
+    if (L.backend && L.backend.writeLook) L.backend.writeLook();   // Lumen Leiste im gleichen Stil
   };
   L.inputPref = function (id) {
     if (!L.prefs.inputs[id]) L.prefs.inputs[id] = {};

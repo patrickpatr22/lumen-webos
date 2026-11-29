@@ -10,11 +10,13 @@
 <body>
   <!-- Liegt als „overlay“-Fenster über der laufenden App bzw. dem HDMI-Bild.
        Der Hintergrund bleibt durchsichtig, nur die Leiste unten ist zu sehen. -->
-  <div id="bar">
-    <div id="bar-head"><span id="bar-title">Wechseln zu</span></div>
+  <div id="bar" class="glass">
+    <div id="bar-label"><span class="bl-name"></span><span class="bl-x"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Schließen</span></div>
     <div id="bar-viewport"><div id="bar-track"></div></div>
   </div>
   <script src="js/luna.js"></script>
+  <script src="js/look.js"></script>
+  <script src="js/logos.js"></script>
   <script src="js/leiste.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/main.js"></script>

@@ -1,7 +1,12 @@
 /*
- * Lumen Leiste – Eingangsauswahl über dem laufenden Bild (Source-Taste).
- * Kein Weichzeichner (backdrop-filter), nur halbdurchsichtige Flächen: das bleibt auf
- * dem Fernseher flüssig und liegt sauber über der Videoebene.
+ * Lumen Leiste – im Stil von Lumens Startbildschirm: Glas mit feiner Lichtkante, weiße Logos und
+ * Symbole, eine helle Fläche, die von Platz zu Platz gleitet, der Name der Auswahl darüber.
+ *
+ * Über Lumen liegt hinter dem Glas dein Hintergrundbild – weichgezeichnet wie in Lumens Leiste.
+ * Über einer laufenden App oder einem HDMI-Bild kann eine App das Bild darunter nicht lesen (das
+ * Video liegt auf einer eigenen Ebene des Fernsehers); dort ist das Glas getönt, genau wie Lumens
+ * Leiste bei einem Hintergrund ohne Bild. Kein backdrop-filter, bewegt werden nur transform und
+ * opacity; nichts mit Schrift wird skaliert oder auf halbe Pixel geschoben (bleibt in 4K scharf).
  */
 @font-face {
   font-family: 'Inter';
@@ -16,229 +21,212 @@ html, body {
   height: 1080px;
   overflow: hidden;
   background: transparent;
-  color: rgba(255, 255, 255, 0.96);
+  color: #fff;
   font-family: 'Inter', 'LG Smart UI', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
-/* weicher Schatten von unten, damit die Leiste auf hellem Bild lesbar bleibt */
-body::before {
-  content: '';
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  height: 420px;
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0));
-  opacity: 0;
-  transition: opacity 260ms ease;
+svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Glas (gleiche Werte wie Lumens Leiste) ---------- */
+.glass { position: relative; isolation: isolate; }
+.glass > .frost {
+  position: absolute; left: 0; top: 0; z-index: -2; border-radius: inherit; opacity: 0;
+  transition: opacity 240ms ease;
 }
-body.bar-in::before { opacity: 1; }
-
-#bar {
-  position: fixed;
-  left: 50%;
-  bottom: 64px;
-  max-width: 1800px;
-  padding: 22px 30px 30px;
-  border-radius: 46px;
-  background:
-    radial-gradient(120% 100% at 50% -30%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%),
-    rgba(18, 20, 30, 0.86);
-  box-shadow:
-    inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.30),
-    inset -1px -1px 0.5px rgba(255, 255, 255, 0.10),
-    0 30px 70px rgba(0, 0, 0, 0.55);
-  transform: translate(-50%, 140px);
-  opacity: 0;
-  transition: transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 240ms ease;
-  will-change: transform, opacity;
+.glass.frosted > .frost { opacity: 1; }
+.glass::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: rgba(20, 24, 34, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background-color 240ms ease;
 }
-body.bar-in #bar { transform: translate(-50%, 0); opacity: 1; }
-body.bar-out #bar { transform: translate(-50%, 140px); opacity: 0; transition-duration: 220ms, 200ms; }
-body.bar-out::before { opacity: 0; }
+.glass.frosted::before { background-color: rgba(14, 18, 28, 0.26); }
+body.light .glass.frosted::before { background-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
 
-#bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 40px; margin: 0 8px 18px; }
-#bar-title { font-size: 21px; font-weight: 600; letter-spacing: 2.6px; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
-#bar-hint { font-size: 18px; color: rgba(255, 255, 255, 0.38); }
-/* Leiste zu breit → seitlich verschieben; nach oben darf „Schließen“ herausragen */
-#bar-viewport { clip-path: inset(-90px 0 -40px 0); }
-#bar-track { display: flex; gap: 18px; padding: 0 6px; transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-
-.chip {
-  position: relative;
-  flex: 0 0 auto;
-  min-width: 210px;
-  height: 92px;
-  padding: 0 28px 0 24px;
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
-  box-shadow: inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  transition: transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1);
-  will-change: transform;
+/* helle Fläche mit Lichtstreif (wie in Lumen) */
+.hl {
+  position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
+  transition: transform 380ms cubic-bezier(0.3, 1.18, 0.4, 1), opacity 220ms ease;
 }
-.chip svg { flex: 0 0 auto; width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.chip-text { display: flex; flex-direction: column; min-width: 0; }
-.chip-title { font-size: 25px; font-weight: 600; white-space: nowrap; }
-.chip-sub { margin-top: 2px; font-size: 16px; font-weight: 500; color: rgba(255, 255, 255, 0.45); white-space: nowrap; }
-.chip-dot { flex: 0 0 auto; width: 10px; height: 10px; margin-left: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
-.chip-dot.on { background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, 0.75); }
-.chip.current .chip-sub { color: #8ab4ff; }
-.chip-sep { flex: 0 0 2px; align-self: center; height: 56px; margin: 0 8px; background: rgba(255, 255, 255, 0.22); border-radius: 1px; }
-.chip.is-focused { background: linear-gradient(180deg, #ffffff, #e9ecf3); color: #0b0d12; transform: scale(1.07); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4); }
-.chip.is-focused .chip-sub { color: rgba(11, 13, 18, 0.55); }
-.chip.is-focused.current .chip-sub { color: #1d4ed8; }
-.chip.is-focused .chip-dot { background: rgba(11, 13, 18, 0.2); }
-.chip.is-focused .chip-dot.on { background: #16a34a; box-shadow: none; }
-
-/* Apps im Hintergrund: Symbol in der App-Farbe */
-.chip-app {
-  position: relative;
-  flex: 0 0 auto;
-  width: 54px;
-  height: 54px;
-  margin-left: -8px;
-  border-radius: 16px;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  background: #3a4258;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+.hl.on { opacity: 1; }
+.hl.instant { transition: none; }
+.hl b {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+  background: rgba(255, 255, 255, 0.20);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.30);
 }
-.chip-app img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.chip-app span { font-size: 26px; font-weight: 700; color: #fff; }
-.chip.has-icon .chip-app span { visibility: hidden; }
-.chip.k-app { padding-left: 24px; }
-.chip.k-closeall .chip-sub, .chip.k-closeall svg { color: #ff9b9b; }
-.chip.k-closeall.is-focused .chip-sub, .chip.k-closeall.is-focused svg { color: #b3261e; }
-
-/* „Schließen“ über einer App (Hoch drücken) */
-.chip-x {
-  position: absolute;
-  left: 50%;
-  top: -62px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 18px 0 12px;
-  border-radius: 999px;
-  font-size: 19px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: #fff;
-  background: rgba(40, 44, 60, 0.92);
-  box-shadow: inset 1px 1px 0.5px rgba(255, 255, 255, 0.25), 0 8px 20px rgba(0, 0, 0, 0.4);
-  transform: translate(-50%, 10px) scale(0.9);
-  opacity: 0;
-  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1), background-color 160ms ease;
-  pointer-events: none;
+body.light .hl b { background: rgba(255, 255, 255, 0.32); }
+.hl b::after {
+  content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 55%; opacity: 0;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.30) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: translateX(-120%);
 }
-.chip-x svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.chip.k-app.is-focused .chip-x { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
-.chip.x-sel .chip-x { background: #ff453a; color: #fff; transform: translate(-50%, -2px) scale(1.08); }
-.chip.x-sel { transform: scale(1.02); }
-
-/* geschlossene App verschwindet */
-.chip.gone { opacity: 0; transform: scale(0.8) !important; transition: opacity 200ms ease, transform 200ms ease; }
+.hl.sa b { animation: lgStretchA 460ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.hl.sb b { animation: lgStretchB 460ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.hl.va b { animation: lgStretchVA 460ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.hl.vb b { animation: lgStretchVB 460ms cubic-bezier(0.3, 0.7, 0.3, 1); }
+.hl.sa b::after, .hl.va b::after { animation: lgSheenA 780ms ease-out; }
+.hl.sb b::after, .hl.vb b::after { animation: lgSheenB 780ms ease-out; }
+.hl.rev b::after { animation-direction: reverse; }
+@keyframes lgStretchA { 0% { transform: none; } 32% { transform: scale(1.12, 0.94); } 70% { transform: scale(0.98, 1.02); } 100% { transform: none; } }
+@keyframes lgStretchB { 0% { transform: none; } 32% { transform: scale(1.12, 0.94); } 70% { transform: scale(0.98, 1.02); } 100% { transform: none; } }
+@keyframes lgStretchVA { 0% { transform: none; } 32% { transform: scale(0.96, 1.08); } 70% { transform: scale(1.01, 0.99); } 100% { transform: none; } }
+@keyframes lgStretchVB { 0% { transform: none; } 32% { transform: scale(0.96, 1.08); } 70% { transform: scale(1.01, 0.99); } 100% { transform: none; } }
+@keyframes lgSheenA { 0% { transform: translateX(-120%); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(260%); opacity: 0; } }
+@keyframes lgSheenB { 0% { transform: translateX(-120%); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(260%); opacity: 0; } }
+@keyframes lgText { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@keyframes lgText2 { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
 
 /* ======================================================================
- * Schnelleinstellungen (Einstellungen-Taste) – Seitenleiste links
+ * Source-Taste: Leiste unten – wie Lumens Leiste
+ * ====================================================================== */
+/* weicher Schatten von unten, damit Logos auf hellem Bild lesbar bleiben */
+body::before {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 400px; pointer-events: none;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
+  opacity: 0; transition: opacity 260ms ease;
+}
+body.bar-in::before { opacity: 1; }
+body.bar-out::before { opacity: 0; }
+
+#bar {
+  position: fixed; left: 60px; bottom: 74px; max-width: 1800px;
+  border-radius: 44px;
+  transform: translate3d(0, 70px, 0); opacity: 0;
+  transition: transform 560ms cubic-bezier(0.2, 1.12, 0.3, 1), opacity 260ms ease;
+}
+body.bar-in #bar { transform: translate3d(0, 0, 0); opacity: 1; }
+body.bar-out #bar { transform: translate3d(0, 70px, 0); opacity: 0; transition: transform 220ms ease-in, opacity 200ms ease; }
+#bar-viewport { overflow: hidden; border-radius: inherit; }
+#bar-track { position: relative; display: flex; transition: transform 320ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+
+.chip { position: relative; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.chip-text { display: none; }           /* Name steht über der Leiste (wie in Lumen) */
+.chip-ico { display: flex; align-items: center; justify-content: center; transition: opacity 200ms ease; }
+.chip-ico svg { display: block; stroke-width: 1.15; }
+.chip.off .chip-ico { opacity: 0.5; }
+.chip.is-focused .chip-ico svg { animation: lgIcon 460ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes lgIcon { 0% { transform: scale(0.84) rotate(-7deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: none; } }
+/* verbunden: weißer Punkt am Symbol (wie im Menü von Lumen) */
+.chip-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; opacity: 0; }
+.chip-dot.on { opacity: 0.95; }
+/* läuft gerade: kleiner Punkt unten */
+.chip.current::after { content: ''; position: absolute; left: 50%; bottom: 14px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #fff; opacity: 0.9; }
+.chip-sep { position: relative; flex: 0 0 0; align-self: center; }
+.chip-sep::before { content: ''; position: absolute; left: -1px; top: 0; bottom: 0; width: 1.5px; background: rgba(255, 255, 255, 0.3); }
+
+/* Apps: weißes Logo (sonst farbiges Symbol bzw. Anfangsbuchstabe) */
+.chip-logo { display: flex; align-items: center; justify-content: center; }
+.chip-app { display: none; position: relative; width: 76px; height: 76px; border-radius: 20px; overflow: hidden; place-items: center; background: #3a4258; }
+.chip.no-logo .chip-logo { display: none; }
+.chip.no-logo .chip-app { display: grid; }
+.chip-app img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.chip-app span { font-size: 40px; font-weight: 600; color: #fff; }
+.chip.has-icon .chip-app span { visibility: hidden; }
+.chip-lw { position: relative; display: block; opacity: 0.86; transition: transform 280ms cubic-bezier(0.25, 0.8, 0.3, 1), opacity 220ms ease; }
+.chip-lg { display: block; }
+.chip-lg2 { position: absolute; left: 0; top: 0; opacity: 0; }
+.chip.is-focused .chip-lw { opacity: 1; transform: scale(1.1); transition: transform 460ms cubic-bezier(0.3, 1.55, 0.45, 1), opacity 220ms ease; }
+.chip.is-focused .chip-lg2 { opacity: 1; }
+.chip.is-focused .chip-lw > .chip-lg { opacity: 0; }
+.chip.k-app .chip-app, .chip.k-app .chip-logo { transition: opacity 200ms ease; }
+.chip.gone { opacity: 0; transition: opacity 200ms ease; }
+
+/* Name über der gewählten Stelle, bei Apps daneben „Schließen“ (Hoch wählt es) */
+#bar-label {
+  position: absolute; left: 0; top: -60px; height: 36px; width: 800px; opacity: 0;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; pointer-events: none;
+  transition: opacity 200ms ease, transform 380ms cubic-bezier(0.3, 1.18, 0.4, 1);
+}
+#bar-label.on { opacity: 1; }
+#bar-label.instant { transition: opacity 200ms ease; }
+/* Name genau mittig über dem Platz, „Schließen“ rechts daneben */
+.bl-name { grid-column: 2; white-space: nowrap; font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: 0.01em; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.55); }
+.bl-name.ta { animation: lgText 300ms cubic-bezier(0.25, 1.2, 0.4, 1) backwards; }
+.bl-name.tb { animation: lgText2 300ms cubic-bezier(0.25, 1.2, 0.4, 1) backwards; }
+.bl-x {
+  grid-column: 3; justify-self: start; margin-left: 14px;
+  display: none; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 11px; border-radius: 18px;
+  font-size: 18px; font-weight: 600; white-space: nowrap; pointer-events: auto; cursor: pointer;
+  background: rgba(20, 24, 34, 0.56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+.bl-x svg { width: 20px; height: 20px; stroke-width: 2.4; }
+#bar-label.app .bl-x { display: flex; }
+#bar-label.x-sel .bl-x { background: rgba(255, 69, 58, 0.92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+
+/* ======================================================================
+ * Einstellungen-Taste: Schnelleinstellungen links
  * ====================================================================== */
 body::after {
-  content: '';
-  position: fixed;
-  left: 0; top: 0; bottom: 0;
-  width: 900px;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
-  opacity: 0;
-  transition: opacity 260ms ease;
-  pointer-events: none;
+  content: ''; position: fixed; left: 0; top: 0; bottom: 0; width: 820px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+  opacity: 0; transition: opacity 260ms ease;
 }
 body.panel-in::after { opacity: 1; }
+body.panel-in.over-lumen::after { opacity: 0; }
 
-/* gleiche Glasfläche wie die Source-Leiste unten */
 #panel {
-  position: fixed;
-  left: 40px;
-  top: 40px;
-  max-height: calc(100% - 80px);
-  width: 640px;
-  padding: 26px 28px 30px;
-  display: flex;
-  flex-direction: column;
-  border-radius: 46px;
-  background:
-    radial-gradient(120% 50% at 30% -10%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%),
-    rgba(18, 20, 30, 0.93);
-  box-shadow:
-    inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.30),
-    inset -1px -1px 0.5px rgba(255, 255, 255, 0.10),
-    0 30px 70px rgba(0, 0, 0, 0.55);
-  transform: translateX(-720px);
-  opacity: 0;
-  transition: transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 240ms ease;
-  will-change: transform, opacity;
-  z-index: 5;
+  position: fixed; left: 40px; top: 40px; width: 640px; max-height: calc(100% - 80px);
+  padding: 30px 28px 28px; display: flex; flex-direction: column; border-radius: 44px; z-index: 5;
+  transform: translate3d(-700px, 0, 0); opacity: 0;
+  transition: transform 560ms cubic-bezier(0.2, 1.06, 0.3, 1), opacity 260ms ease;
 }
 body.panel-in #panel { transform: none; opacity: 1; }
-body.panel-out #panel { transform: translateX(-720px); opacity: 0; transition-duration: 220ms, 200ms; }
+body.panel-out #panel { transform: translate3d(-700px, 0, 0); opacity: 0; transition: transform 220ms ease-in, opacity 200ms ease; }
 
-/* Kopf wie „Wechseln zu“ */
-.p-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 8px 18px; }
-.p-title { font-size: 21px; font-weight: 600; letter-spacing: 2.6px; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
-.p-sub { font-size: 20px; font-weight: 500; color: rgba(255, 255, 255, 0.45); font-variant-numeric: tabular-nums; }
+.p-head { display: flex; align-items: center; justify-content: space-between; margin: 0 6px 22px; }
+.p-title { font-size: 30px; font-weight: 650; letter-spacing: -0.01em; }
+.p-sub { font-size: 30px; font-weight: 300; color: rgba(255, 255, 255, 0.85); font-variant-numeric: tabular-nums; }
 
-/* Alles Bedienbare sieht aus wie die Chips der Source-Leiste:
-   gläsern mit Lichtkante, ausgewählt weiß und leicht vergrößert */
-.p-ico, .p-rec, .p-tile, .p-end {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
-  box-shadow: inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  transition: transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1);
-  will-change: transform;
+/* Flächen: im Ruhezustand leicht hell (wie die Kacheln unter „Alle Apps“), gewählt heller mit
+   Lichtkante; nur die Fläche federt, Schrift und Symbole bleiben unskaliert */
+.p-ico, .p-rec, .p-tile { position: relative; z-index: 0; }
+.p-ico::before, .p-rec::before, .p-tile::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  transition: background-color 220ms ease, box-shadow 220ms ease, transform 420ms cubic-bezier(0.3, 1.5, 0.45, 1);
 }
-.p-ico.is-focused, .p-rec.is-focused, .p-tile.is-focused {
-  background: linear-gradient(180deg, #ffffff, #e9ecf3);
-  color: #0b0d12;
-  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4);
+.p-ico::before { background: transparent; box-shadow: none; }
+.p-rec.is-focused::before, .p-tile.is-focused::before {
+  background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30); transform: scale(1.02);
 }
+.p-ico.is-focused::before { background: rgba(255, 255, 255, 0.24); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); transform: scale(1.08); }
+.p-ico.on { color: #12151d; }
+.p-ico.on::before { background: rgba(255, 255, 255, 0.92); box-shadow: none; }
 
-/* Symbolleiste */
-.p-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-.p-sep { width: 2px; height: 46px; margin: 0 4px; border-radius: 1px; background: rgba(255, 255, 255, 0.22); }
-.p-ico { position: relative; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; }
+/* Symbolleiste: Name darunter wie im Menü von Lumen (eigene Zeile, nichts wird verdeckt) */
+.p-top { display: flex; align-items: center; gap: 12px; margin-bottom: 44px; }
+.p-sep { width: 1.5px; height: 30px; margin: 0 6px; border-radius: 1px; background: rgba(255, 255, 255, 0.38); }
+.p-ico { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .p-ico:last-child { margin-left: auto; }
-.p-ico svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.p-ico.on { background: #0a84ff; }
-.p-ico.is-focused { transform: scale(1.08); }
+.p-ico svg { width: 30px; height: 30px; stroke-width: 2; }
 .p-tip {
-  position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
-  padding: 6px 14px; border-radius: 99px; font-size: 17px; font-weight: 600; white-space: nowrap;
-  color: #fff; background: rgba(40, 44, 60, 0.95); opacity: 0; pointer-events: none; transition: opacity 160ms ease; z-index: 3;
+  position: absolute; top: 74px; left: -110px; right: -110px; text-align: center; white-space: nowrap; pointer-events: none;
+  font-size: 19px; font-weight: 560; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+  opacity: 0; transform: translateY(-6px); transition: opacity 200ms ease, transform 320ms cubic-bezier(0.25, 1.25, 0.4, 1);
 }
-.p-ico.is-focused .p-tip { opacity: 1; }
+.p-ico.is-focused .p-tip { opacity: 1; transform: none; }
 
 /* Zuletzt geändert */
-.p-rec { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 26px; margin-bottom: 14px; border-radius: 999px; }
-.p-rec-k { font-size: 16px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); }
-.p-rec-v { font-size: 24px; font-weight: 600; }
-.p-rec.is-focused { transform: scale(1.03); }
-.p-rec.is-focused .p-rec-k { color: rgba(11, 13, 18, 0.5); }
+.p-rec { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 26px; margin-bottom: 14px; border-radius: 30px; cursor: pointer; }
+.p-rec-k { font-size: 17px; font-weight: 560; color: rgba(255, 255, 255, 0.62); }
+.p-rec-v { font-size: 22px; font-weight: 600; }
+.p-rec.is-focused .p-rec-k { color: rgba(255, 255, 255, 0.78); }
 
 /* Kacheln */
 .p-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
-.p-tile { position: relative; min-width: 0; height: 118px; padding: 16px 22px; border-radius: 30px; display: flex; flex-direction: column; }
-.p-tile.is-focused { transform: scale(1.04); }
-.p-t-top { display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, 0.6); }
-.p-t-top svg { width: 30px; height: 30px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.p-tile { min-width: 0; height: 118px; padding: 16px 22px; border-radius: 28px; display: flex; flex-direction: column; cursor: pointer; }
+.p-t-top { display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, 0.72); transition: color 200ms ease; }
+.p-t-top svg { width: 30px; height: 30px; flex: 0 0 auto; stroke-width: 1.7; }
+.p-tile.is-focused .p-t-top { color: #fff; }
 .p-label { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.p-value { margin-top: 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255, 255, 255, 0.96); }
+.p-value { margin-top: 6px; font-size: 26px; font-weight: 650; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
 .p-value.long { font-size: 21px; margin-top: 8px; white-space: normal; line-height: 1.15; max-height: 2.3em; }
-.p-tile.is-focused .p-value { color: #0b0d12; }
-.p-tile.is-focused .p-t-top { color: rgba(11, 13, 18, 0.58); }
 .p-extra { margin-top: auto; }
 .p-tile.k-toggle .p-extra { position: absolute; right: 22px; bottom: 20px; }
+.p-tile.is-editing::before { background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95); transform: none; }
 
 /* Helligkeit: ganze Breite, Regler zum Ziehen, Knöpfe 0 / 100 */
 .p-tile.k-slider { grid-column: span 2; height: 136px; }
@@ -246,34 +234,27 @@ body.panel-out #panel { transform: translateX(-720px); opacity: 0; transition-du
 .p-slide { display: flex; align-items: center; gap: 16px; }
 .p-end {
   flex: 0 0 auto; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 14px 0 10px;
-  border: 0; border-radius: 999px; font: 600 17px 'Inter', sans-serif; color: inherit; cursor: pointer;
+  border: 0; border-radius: 999px; font: 600 17px 'Inter', sans-serif; color: #fff; cursor: pointer;
+  background: rgba(255, 255, 255, 0.10); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
 }
-.p-end svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.p-end:hover { background: #0a84ff; color: #fff; box-shadow: none; }
-.p-tile.is-focused .p-end { background: rgba(11, 13, 18, 0.08); box-shadow: inset 0 0 0 1px rgba(11, 13, 18, 0.10); }
-.p-tile.is-focused .p-end:hover { background: #0a84ff; color: #fff; }
-.p-bar { position: relative; flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); cursor: pointer; touch-action: none; }
+.p-end svg { width: 26px; height: 26px; stroke-width: 1.8; }
+.p-end:hover { background: rgba(255, 255, 255, 0.3); }
+.p-bar { position: relative; flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); cursor: pointer; touch-action: none; }
 .p-bar::before { content: ''; position: absolute; left: 0; right: 0; top: -18px; bottom: -18px; }   /* größere Trefferfläche */
 .p-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: #fff; }
 .p-bar b {
   position: absolute; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%;
-  background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); transition: transform 160ms ease;
+  background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); transition: transform 160ms ease;
 }
 .p-tile.dragging .p-bar b, .p-bar:hover b { transform: scale(1.15); }
-.p-tile.is-focused .p-bar { background: rgba(11, 13, 18, 0.14); }
-.p-tile.is-focused .p-bar i { background: #0a84ff; }
-.p-tile.is-focused .p-bar b { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(11, 13, 18, 0.12); }
-.p-tile.is-editing { box-shadow: 0 0 0 4px #0a84ff, 0 16px 34px rgba(0, 0, 0, 0.4); }
 
 .p-dots { display: flex; gap: 7px; }
-.p-dots b { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); }
+.p-dots b { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 .p-dots b.on { background: #fff; transform: scale(1.3); }
-.p-tile.is-focused .p-dots b { background: rgba(11, 13, 18, 0.22); }
-.p-tile.is-focused .p-dots b.on { background: #0b0d12; }
-.p-switch { position: relative; display: block; width: 58px; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, 0.2); transition: background-color 200ms ease; }
-.p-switch i { position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1); }
-.p-switch.on { background: #34c759; }
-.p-switch.on i { transform: translateX(24px); }
+.p-switch { position: relative; display: block; width: 58px; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, 0.22); transition: background-color 200ms ease; }
+.p-switch i { position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1), background-color 200ms ease; }
+.p-switch.on { background: rgba(255, 255, 255, 0.92); }
+.p-switch.on i { transform: translateX(24px); background: #12151d; }
 
 .p-tile.k-action { justify-content: center; align-items: center; text-align: center; }
 .p-tile.k-action .p-t-top { flex-direction: column; gap: 12px; color: inherit; }
@@ -282,23 +263,21 @@ body.panel-out #panel { transform: translateX(-720px); opacity: 0; transition-du
 .p-tile.k-action .p-value, .p-tile.k-action .p-extra { display: none; }
 
 /* Anpassen: Kacheln ein-/ausblenden */
-.p-vis { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #34c759; color: #fff; }
-.p-vis svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.p-vis { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); color: #12151d; }
+.p-vis svg { width: 22px; height: 22px; stroke-width: 2.4; }
 .p-tile.is-hidden { opacity: 0.45; }
-.p-tile.is-hidden .p-vis { background: rgba(255, 255, 255, 0.25); }
+.p-tile.is-hidden .p-vis { background: rgba(255, 255, 255, 0.22); color: #fff; }
 #panel.custom .p-tile.is-hidden.is-focused { opacity: 0.8; }
 
-/* Auswahlliste neben der Kachel – gleiche Glasfläche */
+/* Auswahlliste neben der Kachel – gleiches Glas */
 #p-pop {
   position: fixed; width: 440px; max-height: 760px; padding: 18px 12px 12px; border-radius: 34px;
-  background: radial-gradient(120% 60% at 30% -10%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%), rgba(18, 20, 30, 0.94);
-  box-shadow: inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.30), 0 30px 70px rgba(0, 0, 0, 0.55);
   display: flex; flex-direction: column; z-index: 6;
 }
 #p-pop[hidden] { display: none; }
-.pp-title { margin: 0 16px 10px; font-size: 16px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+.pp-title { margin: 0 16px 10px; font-size: 19px; font-weight: 600; color: rgba(255, 255, 255, 0.62); }
 .pp-list { overflow: hidden; }
-.pp-item { display: flex; align-items: center; justify-content: space-between; height: 62px; padding: 0 18px; border-radius: 999px; font-size: 23px; font-weight: 500; cursor: pointer; }
-.pp-item svg { width: 26px; height: 26px; fill: none; stroke: #0a84ff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.pp-item { display: flex; align-items: center; justify-content: space-between; height: 62px; padding: 0 18px; border-radius: 22px; font-size: 23px; font-weight: 500; cursor: pointer; }
+.pp-item svg { width: 26px; height: 26px; stroke: #fff; stroke-width: 2.4; visibility: hidden; }
 .pp-item.is-current svg { visibility: visible; }
-.pp-item.is-focused { background: linear-gradient(180deg, #ffffff, #e9ecf3); color: #0b0d12; }
+.pp-item.is-focused { background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30); }

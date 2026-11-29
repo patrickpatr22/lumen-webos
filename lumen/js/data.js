@@ -320,6 +320,7 @@
         }
         // apps.json (für Web-Backend und Lumen Leiste): bei Änderungen und einmal pro Start
         if ((appsChanged || !S.appsWritten) && L.backend && S.allApps.length) { S.appsWritten = true; L.backend.writeApps(); }
+        if (L.backend && L.backend.writeLook) L.backend.writeLook();
         if (announce) L.toast('App-Liste aktualisiert');
       })
       .catch(function (err) {

@@ -101,6 +101,22 @@
     }, 500);
   }
 
+  // Aussehen für die Lumen Leiste (Source- und Einstellungen-Taste): gleiches Glas, gleiche Logos,
+  // und über Lumen dasselbe Hintergrundbild hinter dem Glas. Nur bei Änderungen schreiben.
+  var lookSig = '', lookTimer = null;
+  function writeLook() {
+    if (!Luna.available()) return;
+    var g = L.prefs.galerie || {}, url = L.bg && L.bg.imageUrl ? L.bg.imageUrl() : null;
+    var wall = url && !/^(https?:|data:)/.test(url) ? L.selfDir() + '/' + url.replace(/\?.*$/, '') : null;
+    var sig = JSON.stringify({ tint: g.tint === 'light' ? 'light' : 'dark', logos: g.logos === 'icon' ? 'icon' : 'auto', wall: wall });
+    if (sig === lookSig) return;
+    clearTimeout(lookTimer);
+    lookTimer = setTimeout(function () {
+      exec('mkdir -p ' + q(L.DATA_DIR) + '; printf %s ' + q(sig) + ' > ' + q(L.DATA_DIR + '/look.json') + '; echo ok')
+        .then(function () { lookSig = sig; }, function () {});
+    }, 400);
+  }
+
   // Änderungen aus dem Web-Backend (Inhalt der Kachel, Eigenschaft, eigene Bilder) übernehmen:
   // solange die Startseite zu sehen ist, alle paar Sekunden den Änderungszähler abfragen
   var lastRev = null, watchTimer = null, since = 0;
@@ -121,5 +137,5 @@
     }, 4000);
   }
 
-  L.backend = { start: start, stop: stop, status: status, tvIp: tvIp, writeApps: writeApps, watch: watch, PORT: PORT };
+  L.backend = { start: start, stop: stop, status: status, tvIp: tvIp, writeApps: writeApps, writeLook: writeLook, watch: watch, PORT: PORT };
 })(window.Lumen);

@@ -44,7 +44,17 @@
     if (R.mode && R.mode !== m && mod(R.mode)) mod(R.mode).hide();
     R.mode = m;
     document.body.dataset.mode = m;
-    mod(m).start(p);
+    // Darstellung wie in Lumen: bekannt → sofort zeigen und still nachladen; beim allerersten Mal
+    // kurz (höchstens 0,6 s) auf look.json warten, damit die Leiste nicht im falschen Stil einfährt
+    var L = window.LeisteLook, shown = false;
+    function go() { if (shown || R.mode !== m) return; shown = true; mod(m).start(p); }
+    if (!L) { go(); return; }
+    if (L.known()) go();
+    else R.timers.push(setTimeout(go, 600));
+    L.load().then(function (changed) {
+      if (!shown) go();
+      else if (changed && R.mode === m && !R.closing && mod(m).restyle) mod(m).restyle();
+    });
   }
 
   document.addEventListener('keydown', function (e) {

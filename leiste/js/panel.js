@@ -1,6 +1,7 @@
 /*
  * Lumen Leiste – Schnelleinstellungen (Einstellungen-Taste, go-settings).
- * Ersetzt LGs Seitenleiste mit denselben Funktionen im Lumen-Stil, links über dem Bild.
+ * Ersetzt LGs Seitenleiste mit denselben Funktionen, links über dem Bild – im Stil von Lumens
+ * Startbildschirm (Glas mit Lichtkante, über Lumen mit dem weichgezeichneten Hintergrundbild).
  *
  *   Oben:   Alle Einstellungen · KI (falls vorhanden) · Barrierefreiheit · Netzwerk | Anpassen
  *   Zuletzt geändert (Abkürzung)
@@ -203,12 +204,14 @@
     P.built = true;
     var n = document.createElement('div');
     n.id = 'panel';
+    n.className = 'glass';
     n.innerHTML = '<div class="p-head"><div class="p-title">Schnelleinstellungen</div><div class="p-sub"></div></div>' +
       '<div class="p-top"></div><div class="p-recent"></div><div class="p-grid"></div>';
     n.addEventListener('click', function (e) { if (P.pop && !e.target.closest('#p-pop')) closePop(); });
     document.body.appendChild(n);
     var pop = document.createElement('div');
     pop.id = 'p-pop';
+    pop.className = 'glass';
     pop.hidden = true;
     document.body.appendChild(pop);
     P.el = n;
@@ -275,6 +278,17 @@
     P.el.classList.toggle('custom', P.custom);
     clampFocus();
     paint();
+    frostPanel();
+  }
+
+  // über Lumen: Hintergrundbild weich hinter dem Glas (wie Lumens Leiste); über Apps nur getönt
+  function frostPanel() {
+    if (!window.LeisteLook) return;
+    if (!P.over) { LeisteLook.unfrost(P.el); P.frostKey = ''; return; }
+    var w = P.el.offsetWidth, h = P.el.offsetHeight, l = LeisteLook.current(), key = w + 'x' + h + '|' + (l && l.wall);
+    if (key === P.frostKey) return;
+    P.frostKey = key;
+    LeisteLook.frost(P.el, 40, 40, w, h);
   }
 
   function paintTile(t, e) {
@@ -496,7 +510,9 @@
     var list = optionsFor(t);
     if (!list.length) return;
     var pop = document.getElementById('p-pop');
+    var keepFrost = pop.querySelector('canvas.frost');
     pop.innerHTML = '<div class="pp-title"></div><div class="pp-list"></div>';
+    if (keepFrost) pop.insertBefore(keepFrost, pop.firstChild);
     pop.querySelector('.pp-title').textContent = t.label;
     var box = pop.querySelector('.pp-list');
     list.forEach(function (v) {
@@ -510,10 +526,12 @@
     });
     var r = node.getBoundingClientRect();
     pop.hidden = false;
-    pop.style.left = (P.el.getBoundingClientRect().right + 18) + 'px';
+    pop.style.left = Math.round(P.el.getBoundingClientRect().right + 18) + 'px';
     var h = pop.offsetHeight;
-    pop.style.top = Math.max(40, Math.min(1080 - 40 - h, r.top + r.height / 2 - h / 2)) + 'px';
+    pop.style.top = Math.round(Math.max(40, Math.min(1080 - 40 - h, r.top + r.height / 2 - h / 2))) + 'px';
     P.pop = { t: t, list: list, i: Math.max(0, list.indexOf(P.values[t.key])), node: node };
+    if (P.over && window.LeisteLook) LeisteLook.frost(pop, parseInt(pop.style.left, 10), parseInt(pop.style.top, 10), pop.offsetWidth, h);
+    else if (window.LeisteLook) LeisteLook.unfrost(pop);
     paintPop();
   }
   function paintPop() {
@@ -575,6 +593,8 @@
   // ------------------------------------------------------------------
   function start(p) {
     build();
+    P.over = !!(p && p.from === 'de.lumenhome.launcher');
+    document.body.classList.toggle('over-lumen', P.over);
     P.editing = null;
     P.custom = false;
     closePop();
@@ -612,5 +632,8 @@
     document.body.classList.add('panel-out');
   }
 
-  window.LeistePanel = { start: start, relaunch: relaunch, key: key, hide: hide, state: function () { return P; }, nice: nice };
+  // Darstellung in Lumen umgestellt (look.json neu): neu zeichnen
+  function restyle() { if (P.built) { closePop(); P.frostKey = ''; render(); } }
+
+  window.LeistePanel = { start: start, relaunch: relaunch, key: key, hide: hide, restyle: restyle, state: function () { return P; }, nice: nice };
 })();

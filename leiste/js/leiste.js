@@ -1,13 +1,15 @@
 /*
- * Lumen Leiste – Source-Taste über dem laufenden Bild.
+ * Lumen Leiste – Source-Taste über dem laufenden Bild, im Stil von Lumens Startbildschirm.
  *
  * Wird von tvclean/go-inputs gestartet, wenn in Lumen „Source-Taste: Leiste über dem Bild“
  * gewählt ist und gerade eine App oder ein HDMI-Eingang läuft. Die App hat den
  * Fenstertyp „overlay“: webOS legt sie über die laufende App, statt sie zu ersetzen.
  *
- * Inhalt: Eingänge | im Hintergrund offene Apps (+ „Andere schließen“) | Lumen
+ * Aussehen wie Lumens Leiste: gleich große Plätze mit weißen Symbolen (Eingänge) und weißen
+ * Logos (offene Apps), eine helle Fläche gleitet zur Auswahl, der Name steht darüber.
+ * Inhalt: Eingänge | im Hintergrund offene Apps (+ „Andere schließen“)
  *
- *   Links/Rechts  wählen          OK      wechseln (Eingang, App bzw. Lumen)
+ *   Links/Rechts  wählen          OK      wechseln (Eingang bzw. App)
  *   Hoch          auf einer App: „Schließen“ wählen, OK schließt sie
  *   Zurück        schließen        Source  nächster Eintrag (erneuter Start → webOSRelaunch)
  *   10 s ohne Taste → schließt sich von selbst
@@ -35,9 +37,10 @@
 
   var st = {
     inputs: null, apps: [], running: [], catalog: {}, items: [], focus: 0, from: '', status: {},
-    idle: null, nodes: [], closeSel: false, scroll: 0
+    idle: null, nodes: [], closeSel: false, scroll: 0, hlX: null, labelOn: false, label: ''
   };
-  var track = document.getElementById('bar-track'), viewport = document.getElementById('bar-viewport');
+  var bar = document.getElementById('bar'), track = document.getElementById('bar-track'), viewport = document.getElementById('bar-viewport');
+  var label = document.getElementById('bar-label'), labelName = label.querySelector('.bl-name'), hl = null, Z = null;
   var q = function (s) { return Luna.shq(s); };
 
   function selfDir() {
@@ -45,17 +48,26 @@
   }
   function lumenDir() { return selfDir().replace(/\/[^/]*$/, '') + '/' + LUMEN_ID; }
 
-  function params() {
-    try {
-      var p = window.PalmSystem && window.PalmSystem.launchParams;
-      return (typeof p === 'string' ? JSON.parse(p || '{}') : p) || {};
-    } catch (e) { return {}; }
-  }
-
   function defaultInputs() {
     return [1, 2, 3, 4].map(function (n) {
       return { id: 'com.webos.app.hdmi' + n, n: n, title: 'HDMI ' + n, show: true, glyph: 'hdmi' };
     });
+  }
+
+  // ------------------------------------------------------------------
+  // Maße – dieselbe Rechnung wie Lumens Leiste unten: je weniger Plätze, desto größer (behutsam),
+  // höchstens 1800 px breit; wird es zu eng, wird geblättert
+  // ------------------------------------------------------------------
+  function dims(n) {
+    var s = 1.06 + Math.max(0, 8 - Math.max(4, n)) * 0.025, r = function (x) { return Math.round(x * s); };
+    var pad = r(16), slot0 = 184 * 1.28 * s;
+    var k = Math.max(0.62, Math.min(1, (1800 - 2 * pad) / Math.max(1, n) / slot0));
+    var slot = Math.round(slot0 * k), t = r(173);
+    return {
+      s: s, k: k, pad: pad, slot: slot, t: t, radius: r(44), hlR: r(33),
+      hlW: slot - r(26), hlH: t - r(30), ico: Math.round(66 * s * Math.max(0.85, k)),
+      logo: { w: 155 * s * k, h: 87.5 * s * k, area: 6875 * s * s * k * k, cell: { w: slot, h: t }, pop: 1.1 }
+    };
   }
 
   // ------------------------------------------------------------------
@@ -83,30 +95,34 @@
     var n = document.createElement('div');
     var cur = it.id === st.from;
     n.className = 'chip k-' + it.kind + (cur ? ' current' : '');
+    n.style.width = Z.slot + 'px'; n.style.height = Z.t + 'px';
     var lead;
     if (it.kind === 'app') {
-      lead = '<div class="chip-app" style="' + (it.color ? 'background:' + it.color : '') + '">' +
+      lead = '<span class="chip-logo"></span><span class="chip-app" style="' + (it.color ? 'background:' + it.color : '') + '">' +
         (it.icon ? '<img alt="" src="cache/' + encodeURIComponent(it.icon) + '">' : '') +
-        '<span>' + escapeHtml((it.title || '?').charAt(0).toUpperCase()) + '</span></div>';
+        '<span>' + escapeHtml((it.title || '?').charAt(0).toUpperCase()) + '</span></span>';
     } else {
-      lead = '<svg viewBox="0 0 24 24">' + GLYPHS[it.glyph] + '</svg>';
+      lead = '<span class="chip-ico" style="width:' + Z.ico + 'px;height:' + Z.ico + 'px"><svg viewBox="0 0 24 24" width="' + Z.ico +
+        '" height="' + Z.ico + '">' + GLYPHS[it.glyph] + '</svg></span>';
     }
     n.innerHTML = lead + '<div class="chip-text"><div class="chip-title"></div><div class="chip-sub"></div></div>' +
-      (it.kind === 'input' ? '<div class="chip-dot"></div>' : '') +
-      (it.kind === 'app' ? '<div class="chip-x"><svg viewBox="0 0 24 24">' + GLYPHS.close + '</svg>Schließen</div>' : '');
+      (it.kind === 'input' ? '<i class="chip-dot"></i>' : '');
     n.querySelector('.chip-title').textContent = it.title;
     n.querySelector('.chip-sub').textContent = cur ? 'läuft gerade' : (it.kind === 'app' ? 'im Hintergrund' : it.sub);
+    var dot = n.querySelector('.chip-dot');
+    if (dot) {
+      // oben rechts am Symbol, auf ganzen Pixeln
+      var off = Math.round(Z.ico * 0.36);
+      dot.style.left = Math.round(Z.slot / 2 + off) + 'px';
+      dot.style.top = Math.round((Z.t - Z.ico) / 2 + Z.ico * 0.12) + 'px';
+    }
     var img = n.querySelector('.chip-app img');
     if (img) {
       img.onload = function () { n.classList.add('has-icon'); };
       img.onerror = function () { img.remove(); };
     }
-    n.addEventListener('mouseenter', function () { st.focus = i; st.closeSel = false; paint(); bump(); });
-    n.addEventListener('click', function (e) {
-      st.focus = i;
-      if (e.target.closest && e.target.closest('.chip-x')) { closeApp(it); return; }
-      st.closeSel = false; paint(); choose();
-    });
+    n.addEventListener('mouseenter', function () { if (st.focus !== i || st.closeSel) { st.focus = i; st.closeSel = false; paint(); } bump(); });
+    n.addEventListener('click', function () { st.focus = i; st.closeSel = false; paint(); choose(); });
     return n;
   }
 
@@ -115,13 +131,21 @@
   function render(keepId) {
     keepId = keepId || (st.items[st.focus] && st.items[st.focus].id);
     st.items = buildItems();
+    Z = dims(st.items.length);
+    bar.style.padding = Z.pad + 'px';
+    bar.style.borderRadius = Z.radius + 'px';
     track.textContent = '';
+    // helle Fläche bleibt erhalten (gleitet nach dem Schließen einer App zum nächsten Platz)
+    if (!hl) { hl = document.createElement('i'); hl.className = 'hl'; hl.innerHTML = '<b></b>'; }
+    hl.style.width = Z.hlW + 'px'; hl.style.height = Z.hlH + 'px'; hl.style.borderRadius = Z.hlR + 'px';
+    track.appendChild(hl);
     var lastKind = '';
     st.nodes = st.items.map(function (it, i) {
       var group = it.kind === 'closeall' ? 'app' : it.kind;
       if (lastKind && group !== lastKind) {
         var sep = document.createElement('div');
         sep.className = 'chip-sep';
+        sep.style.height = Math.round(Z.t * 0.36) + 'px';
         track.appendChild(sep);
       }
       lastKind = group;
@@ -129,10 +153,50 @@
       track.appendChild(n);
       return n;
     });
+    st.items.forEach(function (it, i) { if (it.kind === 'app') logoInto(st.nodes[i], it); });
     var k = keepId ? st.items.findIndex(function (x) { return x.id === keepId; }) : -1;
     st.focus = k >= 0 ? k : Math.min(st.focus, st.items.length - 1);
     paintStatus();
+    center();
     paint();
+  }
+
+  // weißes Logo, pixelgenau gezeichnet (wie in Lumens Leiste), dazu eine größer gerechnete Fassung
+  // für den Fokus-Zoom. Ohne klares Logo (oder in Lumen „farbiges Symbol“ gewählt): App-Symbol.
+  function logoInto(n, it) {
+    var box = n && n.querySelector('.chip-logo');
+    if (!box || !window.Lumen || !Lumen.logos) { if (n) n.classList.add('no-logo'); return; }
+    var item = { id: it.id, title: it.title, iconSrc: it.icon ? 'cache/' + encodeURIComponent(it.icon) : '' };
+    var size = Z.logo;
+    Lumen.logos.get(item).then(function (lg) {
+      if (!box.isConnected) return;
+      box.textContent = '';
+      if (!lg || !lg.white) { n.classList.add('no-logo'); return; }
+      var f = Lumen.logos.fit(lg.w, lg.h, size.w, size.h, size.area);
+      var w = Math.max(1, Math.round(f.w)), h = Math.max(1, Math.round(f.h));
+      if ((size.cell.w - w) % 2) w -= 1;
+      if ((size.cell.h - h) % 2) h -= 1;
+      var wrap = document.createElement('span');
+      wrap.className = 'chip-lw';
+      wrap.style.width = w + 'px'; wrap.style.height = h + 'px';
+      wrap.appendChild(canvas('chip-lg', Lumen.logos.render(lg, w, h, lg.key), w, h));
+      wrap.appendChild(canvas('chip-lg2', Lumen.logos.render(lg, Math.round(w * size.pop), Math.round(h * size.pop), lg.key), w, h));
+      box.appendChild(wrap);
+      n.classList.add('has-logo');
+    }).catch(function () { n.classList.add('no-logo'); });
+  }
+  function canvas(cls, src, w, h) {
+    var c = document.createElement('canvas');
+    c.className = cls;
+    c.width = src.width; c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+    return c;
+  }
+
+  // Leiste auf ganzen Pixeln mittig (ein halber Pixel würde Logos und Schrift weichzeichnen)
+  function center() {
+    bar.style.left = Math.round((1920 - bar.offsetWidth) / 2) + 'px';
   }
 
   function paint() {
@@ -141,24 +205,78 @@
       n.classList.toggle('x-sel', i === st.focus && st.closeSel);
     });
     keepVisible();
+    placeHl();
+    placeLabel();
   }
 
-  // Leiste zu breit? Dann so verschieben, dass die Auswahl ganz zu sehen ist
+  // die helle Fläche gleitet zum gewählten Platz, dehnt sich unterwegs kurz, ein Lichtstreif läuft
+  // in Bewegungsrichtung darüber (wie in Lumen)
+  function placeHl(instant) {
+    if (!hl) return;
+    var n = st.nodes[st.focus];
+    if (!n) { hl.classList.remove('on'); return; }
+    var x = Math.round(n.offsetLeft + (n.offsetWidth - Z.hlW) / 2), y = Math.round((Z.t - Z.hlH) / 2);
+    var first = st.hlX == null, moved = !first && x !== st.hlX;
+    if (first || instant) {
+      hl.classList.add('instant');
+      hl.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+      void hl.offsetWidth;
+      hl.classList.remove('instant');
+    } else hl.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    if (moved && !instant) {
+      st.hlFlip = !st.hlFlip;
+      hl.classList.remove('sa', 'sb');
+      hl.classList.toggle('rev', x < st.hlX);
+      void hl.offsetWidth;
+      hl.classList.add(st.hlFlip ? 'sa' : 'sb');
+    }
+    st.hlX = x;
+    hl.classList.add('on');
+  }
+
+  // Name über der Auswahl; bei Apps daneben „Schließen“ (rot, wenn mit Hoch gewählt)
+  function placeLabel(instant) {
+    var n = st.nodes[st.focus], it = st.items[st.focus];
+    if (!n || !it) { label.classList.remove('on'); st.label = ''; return; }
+    if (it.title !== st.label) {
+      labelName.textContent = st.label = it.title;
+      if (st.labelOn) {
+        st.txtFlip = !st.txtFlip;
+        labelName.classList.remove(st.txtFlip ? 'tb' : 'ta');
+        labelName.classList.add(st.txtFlip ? 'ta' : 'tb');
+      }
+    }
+    label.classList.toggle('app', it.kind === 'app');
+    label.classList.toggle('x-sel', it.kind === 'app' && st.closeSel);
+    var x = Math.round(Z.pad + n.offsetLeft - st.scroll + n.offsetWidth / 2 - 400);
+    label.classList.toggle('instant', !!instant || !st.labelOn);
+    label.style.transform = 'translate3d(' + x + 'px,0,0)';
+    label.classList.add('on');
+    st.labelOn = true;
+  }
+  label.querySelector('.bl-x').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var it = st.items[st.focus];
+    if (it && it.kind === 'app') closeApp(it);
+  });
+
+  // zu viele Plätze? Dann so blättern, dass die Auswahl ganz zu sehen ist
   function keepVisible() {
     var n = st.nodes[st.focus];
     if (!n || !viewport) return;
     var vw = viewport.clientWidth, tw = track.scrollWidth;
     if (tw <= vw + 1) { st.scroll = 0; track.style.transform = ''; return; }
-    var l = n.offsetLeft, r = l + n.offsetWidth, m = 40;
-    if (l - st.scroll < m) st.scroll = Math.max(0, l - m);
-    else if (r - st.scroll > vw - m) st.scroll = Math.min(tw - vw, r - vw + m);
-    track.style.transform = 'translateX(' + (-st.scroll) + 'px)';
+    var l = n.offsetLeft, r = l + n.offsetWidth;
+    if (l - st.scroll < 0) st.scroll = Math.max(0, l);
+    else if (r - st.scroll > vw) st.scroll = Math.min(tw - vw, r - vw);
+    track.style.transform = 'translate3d(' + (-st.scroll) + 'px,0,0)';
   }
 
   function paintStatus() {
     st.items.forEach(function (it, i) {
       var d = st.nodes[i] && st.nodes[i].querySelector('.chip-dot');
       if (d) d.classList.toggle('on', st.status[it.id] === true);
+      if (it.kind === 'input' && st.nodes[i]) st.nodes[i].classList.toggle('off', st.status[it.id] === false);
     });
   }
 
@@ -275,6 +393,10 @@
   function close() { window.LeisteRouter.closeApp(); }
 
   function show() {
+    center();
+    st.hlX = null; st.labelOn = false;
+    placeHl(true);
+    placeLabel(true);
     document.body.classList.remove('bar-out');
     void document.body.offsetWidth;
     document.body.classList.add('bar-in');
@@ -365,7 +487,7 @@
       var map = {};
       (r.devices || r.inputs || []).forEach(function (d) {
         var id = d.appId || d.id;
-        if (id) map[id] = plugState(d) === true;
+        if (id) map[id] = plugState(d);   // true · false · null (Firmware sagt nichts)
       });
       return map;
     }).catch(function () { return {}; });
@@ -462,7 +584,10 @@
     refresh();
   }
 
-  window.LeisteBar = { start: start, relaunch: onRelaunch, key: onKey, hide: hide,
-    state: function () { return st; }, plugState: plugState };
+  // Glas oder Logo-Wahl in Lumen geändert (look.json neu): neu zeichnen
+  function restyle() { render(); placeHl(true); placeLabel(true); }
+
+  window.LeisteBar = { start: start, relaunch: onRelaunch, key: onKey, hide: hide, restyle: restyle,
+    state: function () { return st; }, plugState: plugState, dims: function () { return Z; } };
   window.Leiste = window.LeisteBar;
 })();

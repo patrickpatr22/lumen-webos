@@ -1,5 +1,21 @@
 # Änderungen
 
+## 2026-11-29 – Lumen Leiste 1.3.0, Lumen 1.13.3: Leiste im Stil des Startbildschirms
+
+- **Source-Leiste** sieht aus wie Lumens Leiste unten: gleich große Plätze (dieselbe Rechnung für
+  Größe und Breite), weiße Symbole für die Eingänge (verbunden: Punkt, nicht verbunden: blass), weiße
+  Logos für offene Apps – pixelgenau, mit eigener Fassung für den Fokus-Zoom –, die helle Fläche
+  gleitet mit Nachfedern, Dehnen und Lichtstreif. Der Name der Auswahl steht darüber, bei Apps
+  daneben „Schließen“ (Hoch färbt es rot). Was gerade läuft, trägt einen kleinen Punkt.
+- **Schnelleinstellungen** im selben Glas: helle Flächen wie unter „Alle Apps“, gewählt heller mit
+  Lichtkante (nur die Fläche federt, Schrift bleibt unskaliert), Symbolleiste wie Lumens Menü,
+  Schalter und Regler weiß. Über Lumen liegt das weichgezeichnete Hintergrundbild hinter dem Glas.
+- Über einer laufenden App oder HDMI ist das Glas getönt (kein Milchglas möglich: das Videobild liegt
+  auf einer eigenen Ebene, die eine App nicht lesen kann).
+- Lumen 1.13.3 schreibt `look.json` (Glas, Logo-Wahl, Pfad des Hintergrundbilds); die Leiste liest
+  dazu `tiles.json` und die eigenen Logos. `logos.js` ist in beiden Apps dieselbe Datei.
+- Das alte Aussehen der Leiste ist entfernt.
+
 ## 2026-11-29 – Lumen 1.13.2: Galerie – Bildqualität
 
 Die Oberfläche läuft auf dem Fernseher in Full HD und wird auf 4K hochgerechnet; jede Unschärfe
