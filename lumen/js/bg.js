@@ -1,8 +1,7 @@
 /*
  * Lumen – Hintergrund (Anpassen → Darstellung → Hintergrund)
- *   accent        App-Farbe: das Licht wechselt mit der ausgewählten App (Standard)
  *   design:<id>   eigene Lumen-Designs (reines CSS, ruhig, kostet keine Leistung)
- *   wall:<id>     eingebaute Landschaften (img/walls, erzeugt mit scripts/walls.py)
+ *   wall:<id>     eingebaute Landschaften (img/walls, erzeugt mit scripts/walls.py) – Standard „Gipfel“
  *   image:<datei> eigenes Bild aus dem Web-Backend (/var/lib/webosbrew/lumen/backgrounds)
  * Auswahl im Web-Backend landet in ui.json; preview.sync liest sie und gibt sie hierher.
  */
@@ -17,9 +16,10 @@
   function wallOk(id) { return WALLS.some(function (w) { return w[0] === id; }); }
 
   function current() {
-    var v = L.prefs.bg || 'accent';
-    if (/^image:/.test(v) && !imageFor(v.slice(6)) && S.bgLoaded) return 'accent';
-    if (/^wall:/.test(v) && !wallOk(v.slice(5))) return 'accent';
+    var v = L.prefs.bg || 'wall:gipfel';
+    if (/^image:/.test(v) && !imageFor(v.slice(6)) && S.bgLoaded) return 'wall:gipfel';
+    if (/^wall:/.test(v) && !wallOk(v.slice(5))) return 'wall:gipfel';
+    if (!/^(image|wall|design):/.test(v)) return 'wall:gipfel';
     return v;
   }
   function imageFor(file) {
@@ -28,7 +28,7 @@
   }
 
   function options() {
-    var o = [['accent', 'App-Farbe']];
+    var o = [];
     DESIGNS.forEach(function (d) { o.push(['design:' + d[0], d[1]]); });
     WALLS.forEach(function (w) { o.push(['wall:' + w[0], 'Bild: ' + w[1]]); });
     S.bgImages.forEach(function (b) { o.push(['image:' + b.file, 'Bild: ' + b.name]); });
@@ -50,7 +50,6 @@
     layer.className = '';
     layer.style.backgroundImage = url ? 'url("' + url + '")' : '';
     if (kind === 'design') layer.className = 'bgd-' + v.slice(7);
-    else if ((kind === 'image' || kind === 'wall') && !url) document.body.dataset.bg = 'accent';
     if (L.home && L.home.onBg) L.home.onBg();      // Galerie: mattes Glas der Leiste neu
   }
 

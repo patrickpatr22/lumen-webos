@@ -1,5 +1,5 @@
 /*
- * Lumen – Darstellung „Galerie“: dein Bild bildschirmfüllend, darauf nur das Nötigste.
+ * Lumen – Startseite („Galerie“): dein Bild bildschirmfüllend, darauf nur das Nötigste.
  *
  *   Uhr        oben links (Leiste links: oben rechts)
  *   Menü       oben rechts: Eingänge, Trennstrich, Hintergrund, Alle Apps, Einstellungen (TV),
@@ -10,12 +10,11 @@
  *   Alle Apps  alle Apps im Raster (Menü „Alle Apps“ oder Pfeil runter in der Leiste)
  *
  * Sparsam für den Fernseher: kein WebGL, kein backdrop-filter, keine Dauer-Animationen. Das
- * matte Glas ist dein Hintergrund, einmal pro Bild klein weichgezeichnet (480 × 270) und vom
- * Grafikchip nur noch gestreckt. Bewegt werden ausschließlich transform und opacity.
+ * matte Glas ist dein Hintergrund, einmal pro Bild weichgezeichnet (nur der Ausschnitt hinter der
+ * Leiste, in voller Auflösung). Bewegt werden ausschließlich transform und opacity.
  *
- * Die Auswahl bleibt im gemeinsamen Modell S.focus: Reihe 0 = Apps in Reihenfolge (Leiste: die
- * ersten acht, Raster: alle), Reihe 1 = Menü. Dieses Modul bietet dieselben Funktionen wie
- * home.js und wird beim Umschalten an dessen Stelle gesetzt (L.layout).
+ * Die Auswahl liegt im Modell S.focus: Reihe 0 = Apps in Reihenfolge (Leiste: die ersten acht,
+ * Raster: alle), Reihe 1 = Menü. main.js setzt L.home = L.galerie.
  */
 (function (L) {
   'use strict';
@@ -91,17 +90,8 @@
     };
   }
 
-  // Die Uhr wandert beim Umschalten mit (main.js füllt sie)
-  var timeHome = null;
-  function adopt() {
-    var t = document.getElementById('time');
-    if (!timeHome) timeHome = t.parentNode;
-    D.top.appendChild(t);
-  }
-  function release() {
-    var t = document.getElementById('time');
-    if (timeHome && t.parentNode !== timeHome) timeHome.appendChild(t);
-  }
+  // Die Uhr (main.js füllt sie) sitzt oben links bzw. bei der Leiste links oben rechts
+  function adopt() { D.top.appendChild(document.getElementById('time')); }
 
   // ------------------------------------------------------------------
   // Logos
@@ -112,6 +102,7 @@
     p.then(function (lg) {
       if (!box.isConnected && !box.parentNode) return;
       box.textContent = '';
+      sampleAccent(item);
       if (!lg) { box.appendChild(letter(item.title)); return; }
       if (lg.white) {
         // genau in Bildschirmpixeln zeichnen; Breite/Höhe so, dass das Logo mittig auf ganzen Pixeln
@@ -147,6 +138,14 @@
     c.getContext('2d').drawImage(src, 0, 0);
     c.style.width = w + 'px'; c.style.height = h + 'px';
     return c;
+  }
+  // Farbe der App (für das WLED-Licht) einmal aus dem Symbol ablesen und merken
+  function sampleAccent(item) {
+    if (!item || item.kind !== 'app' || S.colors[item.id] || !item.iconSrc) return;
+    var im = L.logos.image(item.iconSrc);
+    if (!im || !im.complete || !im.naturalWidth) return;
+    var c = L.sampleColors(im);
+    if (c) { S.colors[item.id] = c; L.data.saveCache(); }
   }
   function letter(title) {
     var s = document.createElement('span');
@@ -370,6 +369,24 @@
     cv.style.width = geo.w + 'px'; cv.style.height = geo.h + 'px';
     drawCover(cv.getContext('2d', { alpha: false }), frostImg, k, geo.x, geo.y, 26, 1);
   }
+  // Milchglas für eine andere Fläche (Einstellungen, Menüs): Hintergrund deckungsgleich und weich in
+  // eine eigene Leinwand; x/y/w/h = Lage der Fläche im Ruhezustand. Einmal pro Bild und Lage.
+  function frostInto(el, x, y, w, h) {
+    if (!el) return false;
+    var cv = el.querySelector('canvas.frost');
+    if (!frostImg) { el.classList.remove('frosted'); return false; }
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); x = Math.round(x); y = Math.round(y);
+    if (!cv) { cv = document.createElement('canvas'); cv.className = 'frost'; el.insertBefore(cv, el.firstChild); }
+    var key = frostKey + '|' + x + ',' + y + ',' + w + ',' + h;
+    if (cv.dataset.key !== key) {
+      cv.dataset.key = key;
+      cv.width = w; cv.height = h;
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      drawCover(cv.getContext('2d', { alpha: false }), frostImg, 1, x, y, 30, 1);
+    }
+    el.classList.add('frosted');
+    return true;
+  }
   function paintAllFrost() {
     if (!frostImg || !D || allFrostKey === frostKey) return;
     allFrostKey = frostKey;
@@ -449,8 +466,7 @@
   function decorate() {
     var item = currentItem();
     S.accent = item && item.kind === 'app' ? L.itemAccent(item) : null;
-    if (L.bg.current() === 'accent' && L.classic) L.classic.setAmbient(S.accent);
-    else if (L.wled) L.wled.color(S.accent);
+    if (L.wled) L.wled.color(S.accent);
   }
 
   var gridY = -1;
@@ -706,8 +722,22 @@
   }
 
   // ------------------------------------------------------------------
-  // Schnittstelle wie home.js
+  // Starten, Menüs
   // ------------------------------------------------------------------
+  // Liefert ein Promise (true = gestartet)
+  function launch(id, title, quiet) {
+    if (!Luna.available()) {
+      L.toast('Vorschau: würde „' + title + '“ öffnen');
+      return Promise.resolve(false);
+    }
+    if (!quiet) L.toast('„' + title + '“ wird geöffnet …');
+    return Luna.call('luna://com.webos.applicationManager/launch', { id: id })
+      .catch(function () {
+        return Luna.exec('luna-send -n 1 luna://com.webos.applicationManager/launch ' + Luna.shq(JSON.stringify({ id: id })));
+      })
+      .then(function () { return true; })
+      .catch(function () { L.toast('„' + title + '“ konnte nicht geöffnet werden'); return false; });
+  }
   function activate(item) {
     if (moving) { endMove(); return; }
     if (!item) return;
@@ -715,16 +745,19 @@
     if (item.id === 'bg') { L.ui.openSettings('look', 'Hintergrund'); return; }
     var fromGrid = allOpen && item.kind === 'app';
     press(S.focusedEl);
-    if (L.classic) L.classic.activate(item);
+    if (item.kind === 'app' || item.kind === 'input') launch(item.id, item.title);
+    else if (item.id === 'settings') launch('com.palm.app.settings', 'Einstellungen');
+    else if (item.id === 'customize') L.ui.openSettings();
     // nach dem Start einer App aus dem Raster: bei der Rückkehr wieder die Leiste
     if (fromGrid) setTimeout(function () { closeAll(true); }, 700);
   }
   function longPress(item) {
     if (moving || !item) return;
     if (item.id === 'allapps' || item.id === 'bg') { activate(item); return; }
-    if (L.classic) L.classic.longPress(item);
+    if (item.kind === 'app') L.ui.openAppMenu(item);
+    else if (item.kind === 'input') L.ui.openInputMenu(item);
+    else if (item.id === 'customize') L.ui.openSettings();
   }
-  function launch(id, title, quiet) { return L.classic.launch(id, title, quiet); }
   function focusById(row, id) {
     var list = row === 1 ? menuList : apps();
     var i = list.findIndex(function (x) { return x.id === id; });
@@ -771,59 +804,18 @@
     logoSig = L.logos.signature();
     updateFrost();
   }
-  function leave() {
-    closeAll(true);
-    endMove();
-    active = false;
-    if (D) { D.root.hidden = true; D.root.classList.remove('modal'); }
-    release();
-  }
 
   L.galerie = {
     renderRows: renderRows, updateInputs: updateInputs, measure: measure, applyFocus: applyFocus, decorate: decorate,
     currentItem: currentItem, tileEl: function (row, col) { return row === 1 ? menuEls[col] : dockEls[col]; },
     move: move, activate: activate, longPress: longPress, launch: launch, focusById: focusById, rerender: rerender,
-    relayout: relayout, goFirst: goFirst, updateArt: function () {}, replayArt: function () {},
-    setAmbient: function (c) { if (L.classic) L.classic.setAmbient(c); }, fitTitle: function () {},
+    relayout: relayout, goFirst: goFirst,
     onPointer: onPointer, pointerIdle: magReset, magReset: magReset,
-    paintFace: function (face, item, tile) { if (L.classic) L.classic.paintFace(face, item, tile); },
     refreshInfo: refreshLogos, visibleImages: visibleImages,
     onBg: function () { if (active) updateFrost(); }, startMove: startMove, moving: function () { return moving; },
-    overlay: overlay, enter: enter, leave: leave, onVisible: function () {},
+    overlay: overlay, enter: enter, onVisible: function () {}, frost: frostInto,
     allOpen: function () { return allOpen; }, openAll: openAll, closeAll: closeAll, menu: function () { return menuList; },
     maxDock: maxDock, scale: function () { return (Z || dims()).s; }, geom: function () { return Z || dims(); }
   };
 
-  // ------------------------------------------------------------------
-  // Umschalten zwischen den Darstellungen
-  // ------------------------------------------------------------------
-  function current() { return L.prefs.layout === 'galerie' ? 'galerie' : 'classic'; }
-  function apply(initial) {
-    var name = current();
-    if (!L.classic) L.classic = L.home;
-    if (name === 'galerie') {
-      L.home = L.galerie;
-      document.body.classList.add('layout-galerie');
-      L.galerie.enter();
-    } else {
-      if (active) L.galerie.leave();
-      L.home = L.classic;
-      document.body.classList.remove('layout-galerie');
-    }
-    if (!initial) {
-      if (L.main && L.main.tick) L.main.tick();
-      L.home.renderRows();
-      L.home.applyFocus(true);
-      L.bg.apply();
-      if (name === 'classic') { S.ambKey = ''; L.home.setAmbient(S.accent); L.home.updateArt(L.home.currentItem(), true, true); }
-    }
-  }
-  function set(name) {
-    L.prefs.layout = name === 'galerie' ? 'galerie' : 'classic';
-    L.savePrefs();
-    apply(false);
-    // Die Galerie lebt vom Bild: statt „App-Farbe“ gleich mit einem eingebauten Hintergrund
-    if (L.prefs.layout === 'galerie' && L.prefs.bg === 'accent') L.bg.set('wall:gipfel');
-  }
-  L.layout = { current: current, apply: apply, set: set };
 })(window.Lumen);

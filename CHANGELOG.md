@@ -1,5 +1,26 @@
 # Änderungen
 
+## 2026-11-29 – Lumen 1.14.0: nur noch die Galerie
+
+- **Klassische Startseite entfernt** (App-Reihe, Vorschaukarte mit Bildschirmfotos und HDMI live,
+  Begrüßung und Zitate, Hintergrund „App-Farbe“, Umschalter der Darstellung) samt Einstellungen und
+  Animationen dazu. Weg sind `home.js`, `greet.js`, `quotes.js`, `home.css`, `motion.css`, die
+  Schattenbilder und `scripts/make-shadows.py`; `preview.js` ist nur noch der Abgleich der gemeinsamen
+  Dateien (eigene Logos, Hintergründe, `tiles.json`, `ui.json`). Lumen lädt deutlich weniger.
+- **Einstellungen, App-Menü, Auswahllisten, Texteingabe und Hinweise im Glas der Startseite**: dein
+  Hintergrundbild weichgezeichnet hinter der Fläche (einmal pro Bild und Fläche), feine Lichtkante,
+  Auswahl hell und durchscheinend statt weiß; keine skalierte Schrift, Flächen mittig auf ganzen Pixeln.
+- Kategorien: Allgemein, Darstellung (Leiste, Glas, Logos, Hintergrund), Animationen (Start-Animation,
+  Rückkehr sofort/sanft, Magic-Remote-Effekt), Apps, Eingänge, Licht, Web-Backend. „Vorschau“ entfällt.
+- Nach der Start-Animation bzw. bei „Rückkehr: Sanft“ gleiten Uhr, Menü und Leiste herein.
+- Alte Einstellungen werden übernommen: klassisch → Galerie, „App-Farbe“ → Bild „Gipfel“ (auch neuer
+  Standard), entfernte Schalter fallen weg. Der Schalter `autoshot.on` für Bildschirmfotos beim
+  Verlassen einer App wird gelöscht.
+- WLED: Die App-Farbe kommt jetzt aus dem Symbol, das die Galerie ohnehin lädt.
+- **Web-Backend** nur noch für Hintergründe und Logos (Vorschaubilder, „Inhalt der Kachel“ und
+  „Eigenschaft“ entfernt).
+- Tests auf die Galerie umgestellt.
+
 ## 2026-11-29 – Lumen Leiste 1.3.0, Lumen 1.13.3: Leiste im Stil des Startbildschirms
 
 - **Source-Leiste** sieht aus wie Lumens Leiste unten: gleich große Plätze (dieselbe Rechnung für

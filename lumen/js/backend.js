@@ -2,7 +2,7 @@
  * Lumen – Web-Backend (Ansatz): kleiner HTTP-Server auf dem Fernseher (Node.js, das
  * webOS für seine Dienste ohnehin mitbringt). Startet über den Homebrew Channel,
  * erreichbar unter http://<TV-IP>:8484 von PC oder Handy im selben Netz.
- * Erste Funktion: eigene Vorschaubilder je App hochladen.
+ * Eigene Hintergrundbilder und eigene Logos je App hochladen, Hintergrund wählen.
  */
 (function (L) {
   'use strict';
@@ -93,8 +93,7 @@
       var list = L.S.allApps.map(function (a) {
         var c = L.itemAccent(a);
         var m = /^cache\/([^?/]+)/.exec(a.iconSrc || '');
-        return { id: a.id, title: a.title, color: c ? L.css(c) : null, icon: a.cacheName || (m ? decodeURIComponent(m[1]) : null),
-          tag: L.data.autoTag(a) };
+        return { id: a.id, title: a.title, color: c ? L.css(c) : null, icon: a.cacheName || (m ? decodeURIComponent(m[1]) : null) };
       });
       exec('mkdir -p ' + q(L.DATA_DIR) + '; printf %s ' + q(JSON.stringify(list)) + ' > ' + q(L.DATA_DIR + '/apps.json') + '; echo ok')
         .catch(function () {});

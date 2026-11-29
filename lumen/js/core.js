@@ -6,10 +6,10 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.13.3';
+  L.VERSION = '1.14.0';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
-  L.PREF_VERSION = 17;
+  L.PREF_VERSION = 18;
   L.PREF_KEY = 'lumen.prefs.v1';
   L.CACHE_KEY = 'lumen.cache.v1';
   L.DATA_DIR = '/var/lib/webosbrew/lumen';      // überlebt Lumen-Updates (Vorschaubilder, Schalter)
@@ -24,9 +24,6 @@
   L.PREFERRED = ['youtube.leanback.v4', 'netflix', 'amazon', 'com.disney.disneyplus-prod',
     'com.apple.appletv', 'spotify-beehive', 'com.webos.app.mediadiscovery'];
   L.UTILITY = ['com.webos.app.discovery', 'org.webosbrew.hbchannel'];
-  L.WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  L.MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August',
-    'September', 'Oktober', 'November', 'Dezember'];
 
   // ------------------------------------------------------------------
   // Einstellungen (localStorage)
@@ -34,25 +31,14 @@
   function defaults() {
     return {
       order: [], hidden: [], inputs: {}, saverMin: 5,
-      theme: 'glas',
-      name: '',                    // Name für die Begrüßung (Anpassen → Darstellung)
-      greet: 'classic',            // classic | quotes | off
-      quoteEvery: 45,              // Sekunden; 0 = nur beim Öffnen
-      recentGreets: [], recentQuotes: [],
       sourceFocus: 'inputs',       // Source-Taste: inputs | apps | bar (Lumen-Leiste über dem Bild)
       anim: {
         on: true,                  // Hauptschalter
         boot: 'power',             // power (nach dem Einschalten) | always | off
-        bootStyle: 'short',        // short (≈ 1,4 s) | long (≈ 4,5 s, wie bis 1.6)
-        build: 'none',             // Rückkehr mit Home: none | soft | structured | stagger
-        swap: 'fly',               // Vorschau-Wechsel: fly | rise | tilt | fade | off
-        select: 'pop',             // Kachel-Auswahl: pop | bounce | tilt | off
-        float: false, breathe: true, pointer: true, ambient: false,
-        quote: 'type',             // Zitat-Wechsel: type | fade | off
-        tileSpeed: 80,             // Tempo App-Reihe in % (100 = wie 1.4)
-        cardSpeed: 80              // Tempo Vorschaukarte in %
+        bootStyle: 'short',        // blitz (≈ 0,8 s) | short (≈ 1,4 s) | long (≈ 4,5 s)
+        build: 'none',             // Rückkehr mit Home: none | soft
+        pointer: true              // Magic Remote: Auswahl lehnt sich zum Zeiger
       },
-      preview: { mode: 'shots', autoshot: true, live: true },
       wled: {
         on: true, ip: '', leave: 'restore',   // ohne IP bleibt WLED aus
         layout: 'zones',           // single | zones
@@ -61,9 +47,8 @@
         start: 'bm', dir: 'cw', counts: null
       },
       backend: { on: false },
-      layout: 'classic',           // Darstellung: classic (Lumen) | galerie (Bild mit Leiste, eigener Aufbau)
       galerie: { dock: 'bottom', tint: 'dark', logos: 'auto', count: 8 },   // Leiste: bottom | left · Glas: dark | light · Logos: auto | icon · Apps in der Leiste: 4 … 8
-      bg: 'accent',                // Hintergrund: accent | wall:<id> | design:<id> | image:<datei>
+      bg: 'wall:gipfel',           // Hintergrund: wall:<id> | design:<id> | image:<datei>
       bgStamp: 0,                  // wann zuletzt gewählt (Abgleich mit dem Web-Backend)
       pv: L.PREF_VERSION
     };
@@ -106,6 +91,14 @@
           delete p.glass;
           try { localStorage.removeItem('lumen.glscale'); } catch (e2) { /* egal */ }
         }
+        // 1.14: nur noch die Galerie – klassische Startseite, Begrüßung, Vorschaukarten und ihre
+        // Schalter gibt es nicht mehr; „App-Farbe“ als Hintergrund wird zum eingebauten Bild
+        ['layout', 'theme', 'name', 'greet', 'quoteEvery', 'recentGreets', 'recentQuotes', 'preview', 'glass'].forEach(function (k) { delete p[k]; });
+        if (isObj(p.anim)) {
+          ['swap', 'select', 'float', 'breathe', 'ambient', 'quote', 'tileSpeed', 'cardSpeed'].forEach(function (k) { delete p.anim[k]; });
+          if (p.anim.build !== 'soft') p.anim.build = 'none';
+        }
+        if (!p.bg || p.bg === 'accent') { p.bg = 'wall:gipfel'; p.bgStamp = Date.now(); }
         p.pv = L.PREF_VERSION;
         merge(d, p);
       }
@@ -135,17 +128,12 @@
     mode: 'home',              // home | settings | sheet | prompt | saver | boot
     loaded: false,
     userMoved: false,
-    colors: {},                // id → {bg, accent}
-    ambKey: '', ambIdx: 0,
+    colors: {},                // id → {bg, accent} (für WLED)
     appSig: '', statusSig: '',
     iconsStale: false, repairTried: false,
     lastAppsAt: 0,
-    theme: 'glas',
-    nodes: [[], []],
-    geo: null,
     focusedEl: null,
-    previews: {},              // id → {shot:{src,t}, custom:{src,t}, pinned}
-    tiles: {},                 // id → {content, tag, logo} (tiles.json, auch vom Web-Backend)
+    tiles: {},                 // id → {logo} (tiles.json, auch vom Web-Backend)
     logos: {},                 // id → {src, t} eigene Logos aus dem Web-Backend (Galerie)
     bgImages: [],              // eigene Hintergründe [{file, name, src, t}]
     accent: null               // Akzentfarbe der aktuellen Auswahl (für WLED)
@@ -154,14 +142,7 @@
   var $ = function (sel) { return document.querySelector(sel); };
   L.$ = $;
   L.el = {
-    amb: document.querySelectorAll('.amb'),
-    greet: $('#greet'), clock: $('#clock'), date: $('#date'),
-    hero: $('#hero'), title: $('#hero-title'), tag: $('#hero-tag span'),
-    tracks: [$('#row-apps .track'), $('#row-inputs .track')],
-    viewports: [$('#row-apps .viewport'), $('#row-inputs .viewport')],
-    art: $('#art'), artTilt: $('#art .art-tilt'), artCard: $('#art .art-card'),
-    artFace: $('#art .art-face'), plight: $('#plight'),
-    boot: $('#boot'), guides: $('#guides'),
+    clock: $('#clock'), boot: $('#boot'),
     saver: $('#saver'), saverClock: $('#saver-clock'),
     toast: $('#toast')
   };
@@ -209,11 +190,7 @@
   };
   L.DEFAULT_ACCENT = [72, 92, 170];
   // Leuchtende, gut sichtbare Variante für den Hintergrund
-  L.ambientOf = function (c) {
-    var hsl = rgb2hsl(c);
-    if (hsl[1] < 0.12) return L.DEFAULT_ACCENT.slice();
-    return hsl2rgb(hsl[0], clamp(hsl[1], 0.5, 0.85), clamp(hsl[2], 0.38, 0.55));
-  };
+
 
   // Ecken-Farbe (Kachelhintergrund) und Akzentfarbe aus dem Symbol lesen
   L.sampleColors = function (img) {

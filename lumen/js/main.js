@@ -5,7 +5,6 @@
  * Startparameter:
  *   {"focus":"apps"}                     Home-Taste → zurück zur letzten Auswahl (oder erste App)
  *   {"focus":"inputs","key":"source"}    Source-Taste → Eingänge (oder Apps, je nach Einstellung)
- *   {"shot":"<appId>","t":<Sekunden>}    go-home hat gerade ein Vorschaubild aufgenommen
  *
  * Verlassen und Zurückkehren: Lumen bleibt im Hintergrund unverändert stehen. webOS zeigt
  * beim Zurückkommen zuerst das letzte Bild von Lumen – deshalb wird nichts ausgeblendet oder
@@ -18,17 +17,13 @@
   // ------------------------------------------------------------------
   // Uhr
   // ------------------------------------------------------------------
-  var lastTime = '', clockFlip = false;
+  var lastTime = '';
   function tick() {
     var d = new Date(), time = L.pad(d.getHours()) + ':' + L.pad(d.getMinutes());
     if (time === lastTime) return;
     lastTime = time;
     el.clock.textContent = time;
     el.saverClock.textContent = time;
-    el.date.textContent = L.WEEKDAYS[d.getDay()] + ', ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()];
-    clockFlip = !clockFlip;
-    el.clock.classList.remove(clockFlip ? 'tick-b' : 'tick-a');
-    el.clock.classList.add(clockFlip ? 'tick-a' : 'tick-b');
   }
 
   // ------------------------------------------------------------------
@@ -55,7 +50,6 @@
     if (S.mode === 'prompt' || S.mode === 'boot') return;
     closeLayers();
     L.wled.leave();
-    L.preview.stopLive();
     S.mode = 'saver';
     el.saver.hidden = false;
     document.body.classList.add('saver');
@@ -81,11 +75,6 @@
     if (S.mode === 'saver') stopSaver();
   }
 
-  function applyTheme() {
-    S.theme = 'glas';                                  // seit 1.6 nur noch Glas
-    document.body.setAttribute('data-theme', S.theme);
-    L.bg.apply();
-  }
 
   // ------------------------------------------------------------------
   // Tasten
@@ -167,7 +156,6 @@
 
   // returning: Lumen kommt gerade aus dem Hintergrund zurück
   function applyLaunchParams(p, returning) {
-    if (p.shot) L.preview.noteShot(p.shot, p.t);
     var before = L.home.currentItem();
     if (p.focus === 'inputs') {
       S.userMoved = true;
@@ -175,11 +163,6 @@
     } else if (p.focus === 'apps') {
       // Home: aus einer App zurück → die Auswahl bleibt (nahtlos); in Lumen selbst → erste App
       if (!(returning && L.prefs.homeFocus !== 'first' && before)) L.home.goFirst(0);
-    }
-    var cur = L.home.currentItem();
-    if (p.shot && cur && cur.id === p.shot) {
-      if (L.timing) L.timing.note('neues Vorschaubild');
-      L.home.updateArt(cur, true, false, true);   // neues Bild weich überblenden
     }
   }
 
@@ -200,22 +183,16 @@
     if (L.timing) L.timing.mark('usable');
     bumpIdle();
     L.wled.color(S.accent);
-    // Neuer Gruß erst, wenn sich alles gesetzt hat: das Tippen ändert sonst genau in den
-    // ersten Momenten nach der Rückkehr laufend Text, während der Fernseher noch alles neu zeichnet
-    clearTimeout(greetTimer);
-    greetTimer = setTimeout(function () { if (!document.hidden) { if (L.timing) L.timing.note('Gruß'); L.greet.next(); } }, 700);
     if (deferred) { var d = deferred; deferred = null; setTimeout(d, 1200); }
   }
-  var greetTimer = null;
 
-  // Beim Start nicht Nötiges (Web-Backend, Leiste-/Autoshot-Schalter, Abgleich der App-Liste)
+  // Beim Start nicht Nötiges (Web-Backend, Leiste-Schalter, Abgleich der App-Liste)
   // läuft erst, wenn Lumen steht – vorher würde es mit der Animation um den Homebrew-Dienst konkurrieren
   var deferred = null;
 
   // Arbeit, die nach dem Zurückkommen nicht sofort sein muss, kommt erst, wenn alles steht:
-  // Eingangsstatus (und höchstens einmal pro Minute die App-Liste). Den Bestand an Vorschaubildern
-  // braucht es nur selten neu – neue Bildschirmfotos bringt go-home direkt mit, Änderungen im
-  // Web-Backend meldet backend.watch.
+  // Eingangsstatus (und höchstens einmal pro Minute die App-Liste). Logos und Hintergründe aus dem
+  // Web-Backend braucht es nur selten neu – Änderungen meldet backend.watch.
   // Erst nach 3,2 s und wenn nichts anderes ansteht (requestIdleCallback): auf dem Fernseher
   // blockierte der Abgleich sonst genau dann, wenn man nach der Rückkehr gleich weiterbedient.
   // Die App-Liste höchstens alle 10 Minuten – sie ändert sich praktisch nur durch Installieren.
@@ -233,10 +210,7 @@
         L.data.refresh(false, false, 600000);
         if (Date.now() - lastSync < 300000) return;
         lastSync = Date.now();
-        L.preview.sync().then(function () {
-          var it = L.home.currentItem();
-          if (it) L.home.updateArt(it, false, false, true);
-        });
+        L.preview.sync().then(function () { L.home.refreshInfo(); });
       });
     }, 3200);
   }
@@ -295,9 +269,7 @@
       S.hiddenAt = Date.now();
       L.anim.markHidden();
       L.anim.uncover();
-      clearTimeout(greetTimer);
       L.wled.leave();
-      L.preview.stopLive();
       closeLayers();
       return;
     }
@@ -313,13 +285,11 @@
     wakeTimer = setTimeout(wake, 150);
   }
 
-  // Bereit, wenn die sichtbaren Symbole und das Bild der Karte dekodiert sind
+  // Bereit, wenn die Symbole der Leiste dekodiert sind (daraus entstehen die weißen Logos)
   function decodeVisible() {
-    var imgs = L.home.visibleImages ? L.home.visibleImages()
-      : (S.nodes[0] || []).slice(0, 7).map(function (t) { return t.querySelector('img.tile-icon'); }).filter(Boolean);
-    return Promise.all(imgs.map(function (i) {
+    return Promise.all(L.home.visibleImages().map(function (i) {
       return (i.decode ? i.decode() : Promise.resolve()).catch(function () {});
-    })).then(function () { return L.preview.prepare(L.home.currentItem(), 2500); });
+    }));
   }
 
   // ------------------------------------------------------------------
@@ -327,7 +297,8 @@
   // ------------------------------------------------------------------
   function init() {
     window.LUMEN_VERSION = L.VERSION;
-    applyTheme();
+    L.home = L.galerie;
+    L.bg.apply();
     L.anim.apply();
 
     // Sofort mit dem Stand vom letzten Mal starten, im Hintergrund aktualisieren
@@ -344,7 +315,7 @@
 
     tick();
     setInterval(tick, 5000);
-    L.layout.apply(true);            // Darstellung (Lumen oder Galerie) – setzt L.home
+    L.home.enter();
     L.data.rebuild();
     L.home.renderRows();
     S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };
@@ -360,13 +331,13 @@
     // weil dann die Symbole neu abgelegt werden müssen).
     var early = !cache || S.iconsStale || L.anim.styleOf() === 'long';
 
-    // Laden läuft hinter der Start-Animation: Liste, Vorschaubilder, Schrift, Symbole
-    var synced = L.preview.sync().then(function () { L.home.updateArt(L.home.currentItem(), true, true); });
+    // Laden läuft hinter der Start-Animation: Liste, eigene Logos und Hintergründe, Schrift, Symbole
+    var synced = L.preview.sync().then(function () { L.home.refreshInfo(); });
     var refreshed = early ? new Promise(function (res) {
       setTimeout(function () { Promise.resolve(L.data.refresh(false)).then(res, res); }, cache ? 300 : 0);
     }) : Promise.resolve();
     var fonts = document.fonts && document.fonts.ready ? document.fonts.ready.then(function () {
-      L.home.measure(); L.home.applyFocus(true); L.home.fitTitle();
+      L.home.measure(); L.home.applyFocus(true);
     }) : Promise.resolve();
     var ready = Promise.all([synced, refreshed, fonts].map(function (p) { return p.catch(function () {}); }))
       .then(decodeVisible);
@@ -381,7 +352,6 @@
       if (e && e.detail && e.detail.visibility === false) L.home.pointerIdle();
     });
 
-    L.greet.start();
     var onPowerOn = function () { if (S.mode === 'home' || S.mode === 'settings') replayBoot(); };
     L.anim.watchWake(onPowerOn);
     L.anim.watchPower(onPowerOn);
@@ -389,7 +359,7 @@
       lastSync = Date.now();
       L.anim.probeBoot();          // für die Messung: Fernseher frisch gestartet oder nur Lumen? (Animation aus)
       if (!early) L.data.refresh(false);
-      L.preview.syncAutoshot();
+      L.preview.cleanup();
       L.bar.sync(false);
       if (L.prefs.backend.on) L.backend.start();
       L.backend.watch();
@@ -415,7 +385,7 @@
     });
   }
 
-  L.main = { bumpIdle: bumpIdle, applyTheme: applyTheme, replayBoot: replayBoot, startSaver: startSaver, decodeVisible: decodeVisible,
+  L.main = { bumpIdle: bumpIdle, replayBoot: replayBoot, startSaver: startSaver, decodeVisible: decodeVisible,
     tick: function () { lastTime = ''; tick(); } };
   init();
 })(window.Lumen);

@@ -1,6 +1,6 @@
 /*
- * Lumen – Animationen: Schalter (Körper-Klassen), Start-Animation mit Logo,
- * strukturierter Aufbau bei Home und die Erkennung „Fernseher wurde gerade eingeschaltet“.
+ * Lumen – Animationen: Schalter (Körper-Klassen anim, a-pointer), Start-Animation mit Logo,
+ * sanfter Aufbau bei Home und die Erkennung „Fernseher wurde gerade eingeschaltet“.
  *
  * Start-Animation „Nach dem Einschalten“:
  *   - Kaltstart von Lumen: nur, wenn sich die boot_id des Systems geändert hat
@@ -30,27 +30,17 @@
   // ------------------------------------------------------------------
   function apply() {
     var a = L.prefs.anim, b = document.body, m = on();
-    // Tempo-Regler (Prozent) → Zeitfaktoren fürs CSS
-    var root = document.documentElement.style;
-    root.setProperty('--tk', String(+(100 / L.clamp(+a.tileSpeed || 100, 30, 200)).toFixed(3)));
-    root.setProperty('--ck', String(+(100 / L.clamp(+a.cardSpeed || 100, 30, 200)).toFixed(3)));
     b.classList.toggle('anim', m);
-    b.classList.toggle('a-float', m && a.float);
-    b.classList.toggle('a-breathe', m && a.breathe);
     b.classList.toggle('a-pointer', m && a.pointer);
-    var amb = b.classList.contains('a-ambient');
-    b.classList.toggle('a-ambient', m && a.ambient);
-    if (amb !== b.classList.contains('a-ambient')) { S.ambKey = ''; L.home.setAmbient(S.accent); }  // Abdunklung wandert in/aus der Leinwand
-    b.setAttribute('data-swap', m ? a.swap : 'off');
-    b.setAttribute('data-select', m ? a.select : 'off');
-    if (!m || !a.pointer) L.home.pointerIdle();
+    if ((!m || !a.pointer) && L.home) L.home.pointerIdle();
   }
 
   // ------------------------------------------------------------------
   // Aufbau beim Öffnen (Home-Taste): schnell, Stück für Stück
   // ------------------------------------------------------------------
   // none: Lumen ist sofort da (nichts wird ausgeblendet und neu aufgebaut)
-  var buildTimer = null, BUILDS = ['structured', 'stagger', 'soft', 'reveal'];
+  // soft: Uhr, Menü und Leiste gleiten sanft herein · reveal: nach der Start-Animation
+  var buildTimer = null, BUILDS = ['soft', 'reveal'];
   function build(style) {
     var b = document.body;
     clearTimeout(buildTimer);
@@ -60,7 +50,6 @@
     if (!on() || BUILDS.indexOf(style) < 0) return;
     void b.offsetWidth;                         // Animationen neu starten
     b.classList.add('building', 'build-' + style);
-    if (style !== 'soft') L.home.replayArt();
     buildTimer = setTimeout(function () {
       b.classList.remove('building', 'build-' + style);
     }, style === 'reveal' ? 1300 : 1500);

@@ -227,41 +227,6 @@
     writeShared();
   }
 
-  // ------------------------------------------------------------------
-  // Eigenschaft unter dem Titel („Video“, „Musik“ …). Eigener Text pro App über das
-  // Web-Backend (tiles.json → tag), sonst nach der App-Kennung geraten.
-  // ------------------------------------------------------------------
-  var TAGS = [
-    [/youtube|vimeo|dailymotion/i, 'Video'],
-    [/twitch|kick\.com/i, 'Live-Streams'],
-    [/netflix|amazon(?!.*music)|primevideo|disney|appletv|apple\.tv|joyn|\brtl|\bzdf|\bard\b|\barte\b|waipu|magenta|\bsky|\bwow\b|paramount|\bmax\b|hbo|crunchyroll|mubi|pluto|rakuten|filmfriend/i, 'Filme & Serien'],
-    [/dazn|sport/i, 'Sport'],
-    [/spotify|deezer|tidal|music|tunein|radio|soundcloud|podcast|audible/i, 'Musik'],
-    [/mediadiscovery|photovideo|mediaplayer|media|plex|kodi|jellyfin|emby|vlc|smb|dlna/i, 'Multimedia'],
-    [/browser|web\b/i, 'Internet'],
-    [/steam|geforce|xcloud|xbox|boosteroid|moonlight|limelight|game|luna/i, 'Spiele'],
-    [/livetv|\btv\b|zattoo/i, 'Fernsehen'],
-    [/hbchannel|webosbrew/i, 'Homebrew'],
-    [/discovery|store|appstore/i, 'App-Store'],
-    [/settings|setting/i, 'System']
-  ];
-  function autoTag(item) {
-    var key = item.id + ' ' + (item.title || '');
-    for (var i = 0; i < TAGS.length; i++) if (TAGS[i][0].test(key)) return TAGS[i][1];
-    return 'App';
-  }
-  function tagFor(item) {
-    if (!item) return '';
-    if (item.kind === 'app') {
-      var t = S.tiles[item.id];
-      return (t && t.tag) || autoTag(item);
-    }
-    if (item.kind === 'input') {
-      return 'Eingang · HDMI ' + item.n + (item.connected ? ' · verbunden' : '');
-    }
-    return item.id === 'settings' ? 'Fernseher' : 'Lumen';
-  }
-
   // Für die Lumen-Leiste (Source-Taste über dem Bild) und das Web-Backend:
   // Eingänge mit Namen und Sichtbarkeit in den gemeinsamen Ordner schreiben
   var sharedSig = '', sharedTimer = null;
@@ -339,6 +304,6 @@
 
   L.data = {
     loadCache: loadCache, saveCache: saveCache, refresh: refresh, rebuild: rebuild,
-    allInputs: allInputs, orderedApps: orderedApps, demoApps: demoApps, tagFor: tagFor, autoTag: autoTag
+    allInputs: allInputs, orderedApps: orderedApps, demoApps: demoApps
   };
 })(window.Lumen);

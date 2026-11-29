@@ -34,9 +34,8 @@
 
   var CATS = [
     { id: 'general', title: 'Allgemein', icon: 'gear', sub: 'Bedienung und Info', rows: rowsGeneral },
-    { id: 'look', title: 'Darstellung', icon: 'palette', sub: 'Design und Begrüßung', rows: rowsLook },
-    { id: 'anim', title: 'Animationen', icon: 'sparkle', sub: 'Einzeln abschalten oder austauschen', rows: rowsAnim },
-    { id: 'preview', title: 'Vorschau', icon: 'image', sub: 'Inhalt der großen Karte', rows: rowsPreview },
+    { id: 'look', title: 'Darstellung', icon: 'palette', sub: 'Leiste, Logos und Hintergrund', rows: rowsLook },
+    { id: 'anim', title: 'Animationen', icon: 'sparkle', sub: 'Bewegung und Start-Animation', rows: rowsAnim },
     { id: 'apps', title: 'Apps', icon: 'grid', sub: 'Ausgeblendete Apps und Reihenfolge', rows: rowsApps },
     { id: 'inputs', title: 'Eingänge', icon: 'hdmi', sub: 'Welche HDMI-Eingänge erscheinen', rows: rowsInputs },
     { id: 'light', title: 'Licht (WLED)', icon: 'bulb', sub: 'LEDs folgen der Startseite', rows: rowsLight },
@@ -71,26 +70,19 @@
   }
 
   function rowsLook() {
-    var p = L.prefs, gal = L.layout.current() === 'galerie', g = p.galerie, rows = [
-      { t: 'head', label: 'Aufbau' },
-      { t: 'select', label: 'Darstellung', opts: [['classic', 'Lumen (klassisch)'], ['galerie', 'Galerie – Bild mit Leiste']],
-        get: function () { return L.layout.current(); }, set: function (v) { L.layout.set(v); } }
-    ];
-    if (gal) {
-      rows.push(
-        { t: 'select', label: 'Leiste', opts: [['bottom', 'Unten'], ['left', 'Links']],
-          get: function () { return g.dock; }, set: function (v) { g.dock = v; L.home.relayout(); } },
-        { t: 'select', label: 'Apps in der Leiste', opts: (g.dock === 'left' ? [4, 5, 6, 7] : [4, 5, 6, 7, 8]).map(function (n) { return [n, n + ' Apps']; }),
-          get: function () { return Math.min(+g.count || 8, g.dock === 'left' ? 7 : 8); },
-          set: function (v) { g.count = +v; L.home.relayout(); } },
-        { t: 'select', label: 'Glas der Leiste', opts: [['dark', 'Dunkel getönt'], ['light', 'Hell']],
-          get: function () { return g.tint; }, set: function (v) { g.tint = v; L.home.relayout(); } },
-        { t: 'select', label: 'Logos', opts: [['auto', 'Weiß'], ['icon', 'App-Symbole in Farbe']],
-          get: function () { return g.logos; }, set: function (v) { g.logos = v; L.home.refreshInfo(); } },
-        { t: 'note', label: 'Weniger Apps machen die Leiste schlanker und ein wenig größer; alle übrigen findest du unter „Alle Apps“. Die weißen Logos entstehen aus den App-Symbolen, eigene lädst du im Web-Backend hoch (Apps → Logo). Apps verschieben: OK lange drücken → Verschieben.' }
-      );
-    }
-    rows.push(
+    var p = L.prefs, g = p.galerie;
+    return [
+      { t: 'head', label: 'Leiste' },
+      { t: 'select', label: 'Leiste', opts: [['bottom', 'Unten'], ['left', 'Links']],
+        get: function () { return g.dock; }, set: function (v) { g.dock = v; L.home.relayout(); } },
+      { t: 'select', label: 'Apps in der Leiste', opts: (g.dock === 'left' ? [4, 5, 6, 7] : [4, 5, 6, 7, 8]).map(function (n) { return [n, n + ' Apps']; }),
+        get: function () { return Math.min(+g.count || 8, g.dock === 'left' ? 7 : 8); },
+        set: function (v) { g.count = +v; L.home.relayout(); } },
+      { t: 'select', label: 'Glas der Leiste', opts: [['dark', 'Dunkel getönt'], ['light', 'Hell']],
+        get: function () { return g.tint; }, set: function (v) { g.tint = v; L.home.relayout(); } },
+      { t: 'select', label: 'Logos', opts: [['auto', 'Weiß'], ['icon', 'App-Symbole in Farbe']],
+        get: function () { return g.logos; }, set: function (v) { g.logos = v; L.home.refreshInfo(); } },
+      { t: 'note', label: 'Weniger Apps machen die Leiste schlanker und ein wenig größer; alle übrigen findest du unter „Alle Apps“. Die weißen Logos entstehen aus den App-Symbolen, eigene lädst du im Web-Backend hoch (Apps → Logo). Apps verschieben: OK lange drücken → Verschieben.' },
       { t: 'head', label: 'Hintergrund' },
       { t: 'select', label: 'Hintergrund', opts: L.bg.options(),
         get: function () { return L.bg.current(); }, set: function (v) { L.bg.set(v); } },
@@ -99,28 +91,8 @@
         : { t: 'action', label: 'Web-Backend einschalten', run: function () {
           p.backend.on = true; save(); backendState = { text: 'startet …', url: '' };
           L.backend.start().then(updateWeb).then(function () { if (G.open) rerenderKeep(); });
-        } },
-    );
-    if (gal) return rows;                               // Begrüßung gibt es nur in der klassischen Ansicht
-    rows.push(
-      { t: 'head', label: 'Begrüßung' },
-      { t: 'select', label: 'Begrüßung', opts: [['classic', 'Klassisch'], ['quotes', 'Meme-Zitate'], ['off', 'Aus']],
-        get: function () { return p.greet; }, set: function (v) { p.greet = v; L.greet.next(); } }
-    );
-    if (p.greet === 'classic') {
-      rows.push({ t: 'text', label: 'Name', get: function () { return p.name; },
-        title: 'Dein Name', sub: 'Für die Begrüßung · leer lassen für ohne Namen',
-        validate: function (v) { return v.length <= 24; },
-        set: function (v) { p.name = v; L.greet.next(); } });
-    }
-    if (p.greet === 'quotes') {
-      rows.push({ t: 'select', label: 'Zitat wechseln',
-        opts: [[0, 'Bei jedem Öffnen'], [30, 'Alle 30 Sekunden'], [45, 'Alle 45 Sekunden'], [120, 'Alle 2 Minuten'], [300, 'Alle 5 Minuten']],
-        get: function () { return p.quoteEvery; }, set: function (v) { p.quoteEvery = +v; } });
-      rows.push({ t: 'action', label: 'Nächstes Zitat', run: function () { L.greet.next(); } });
-      rows.push({ t: 'note', label: (window.LUMEN_QUOTES || []).length + ' Zitate im Vorrat. Eigene ergänzen: js/quotes.js' });
-    }
-    return rows;
+        } }
+    ];
   }
 
   function rowsAnim() {
@@ -135,10 +107,6 @@
       return rows;
     }
     rows.push(
-      { t: 'head', label: 'Tempo' },
-      { t: 'slider', label: 'App-Reihe', min: 40, max: 160, step: 10, get: get('tileSpeed'), set: set('tileSpeed') },
-      { t: 'slider', label: 'Vorschaukarte', min: 40, max: 160, step: 10, get: get('cardSpeed'), set: set('cardSpeed') },
-      { t: 'note', label: 'Links/Rechts ändert das Tempo. 100 % = wie Lumen 1.4, kleiner = langsamer und ruhiger.' },
       { t: 'head', label: 'Abläufe' },
       { t: 'select', label: 'Start-Animation', opts: [['power', 'Nach dem Einschalten'], ['always', 'Bei jedem Start'], ['off', 'Aus']],
         get: get('boot'), set: function (v) { a.boot = v; L.anim.apply(); if (L.ui && L.ui.refreshOpen) L.ui.refreshOpen(); } }
@@ -148,19 +116,10 @@
         get: get('bootStyle'), set: set('bootStyle') });
     }
     rows.push(
-      { t: 'select', label: 'Rückkehr mit Home', opts: [['none', 'Sofort da (empfohlen)'], ['soft', 'Sanft'], ['structured', 'Strukturiert aufbauen'], ['stagger', 'Gestaffelt aufbauen']],
+      { t: 'select', label: 'Rückkehr mit Home', opts: [['none', 'Sofort da (empfohlen)'], ['soft', 'Sanft']],
         get: get('build'), set: function (v) { a.build = v; L.anim.apply(); } },
-      { t: 'select', label: 'Vorschau-Wechsel', opts: [['fly', 'Einfliegen & Drehen'], ['rise', 'Aufsteigen'], ['tilt', 'Kippen'], ['fade', 'Überblenden'], ['off', 'Aus']],
-        get: get('swap'), set: set('swap') },
-      { t: 'select', label: 'Kachel-Auswahl', opts: [['pop', 'Pop'], ['bounce', 'Hüpfen'], ['tilt', 'Kippen'], ['off', 'Aus']],
-        get: get('select'), set: set('select') },
-      { t: 'select', label: 'Zitat-Wechsel', opts: [['type', 'Schreibmaschine'], ['fade', 'Überblenden'], ['off', 'Aus']],
-        get: get('quote'), set: set('quote') },
-      { t: 'head', label: 'Dauerhaft' },
-      { t: 'toggle', label: 'Kacheln schweben', get: get('float'), set: set('float') },
-      { t: 'toggle', label: 'Vorschau atmet', get: get('breathe'), set: set('breathe') },
       { t: 'toggle', label: 'Magic-Remote-Effekt', get: get('pointer'), set: set('pointer') },
-      { t: 'toggle', label: 'Hintergrund bewegt sich', get: get('ambient'), set: set('ambient') },
+      { t: 'note', label: 'Mit der Magic Remote lehnen sich Auswahl und Logo ein paar Pixel zum Zeiger hin.' },
       { t: 'head', label: 'Messung' }
     );
     // je Messung eine eigene Zeile (Start, Rückkehr aus einer App, webOS-Laufzeit)
@@ -172,30 +131,9 @@
     rows.push(
       { t: 'head', label: 'Ausprobieren' },
       { t: 'action', label: 'Start-Animation ansehen', run: function () { closeSettings(); L.main.replayBoot(); } },
-      { t: 'action', label: 'Vorschau-Wechsel ansehen', run: function () { closeSettings(); setTimeout(L.home.replayArt, 250); } },
-      { t: 'action', label: 'Aufbau ansehen', run: function () { closeSettings(); L.anim.build(a.build === 'none' ? 'structured' : a.build); } }
+      { t: 'action', label: 'Sanften Aufbau ansehen', run: function () { closeSettings(); L.anim.build('soft'); } }
     );
     return rows;
-  }
-
-  function rowsPreview() {
-    var v = L.prefs.preview;
-    return [
-      { t: 'select', label: 'Inhalt der Karte', opts: [['shots', 'Eigenes Bild oder letzter Bildschirm'], ['icon', 'Eigenes Bild oder App-Symbol']],
-        get: function () { return v.mode; }, set: function (x) { v.mode = x; L.home.updateArt(L.home.currentItem(), true, true); } },
-      { t: 'note', label: 'Gilt für Apps auf „Automatisch“. Pro App einstellen: OK auf der App gedrückt halten oder im Web-Backend.' },
-      { t: 'toggle', label: 'Automatisch aufnehmen', get: function () { return v.autoshot; },
-        set: function (x) { v.autoshot = x; L.preview.syncAutoshot(); } },
-      { t: 'toggle', label: 'Live-Bild für HDMI', get: function () { return v.live; },
-        set: function (x) { v.live = x; if (!x) L.preview.stopLive(); } },
-      { t: 'note', label: 'Verlässt du eine App mit der Home-Taste, merkt sich Lumen den Bildschirm. Festhalten oder löschen: OK auf der App gedrückt halten.' },
-      { t: 'action', label: 'Alle Vorschaubilder löschen', danger: true, run: function () {
-        L.preview.removeAll().then(function () {
-          L.home.updateArt(L.home.currentItem(), true);
-          L.toast('Vorschaubilder gelöscht');
-        });
-      } }
-    ];
   }
 
   function rowsApps() {
@@ -308,7 +246,7 @@
         set: function (v) { b.on = v; backendState = { text: v ? 'startet …' : 'aus', url: '' }; (v ? L.backend.start() : L.backend.stop()).then(updateWeb); } },
       { t: 'info', label: 'Adresse', value: backendState.url || (b.on ? '…' : 'aus') },
       { t: 'info', label: 'Status', value: backendState.text },
-      { t: 'note', label: 'Im selben Netzwerk im Browser öffnen (PC oder Handy). Erste Funktion: eigene Vorschaubilder für jede App hochladen. Weitere Funktionen folgen.' }
+      { t: 'note', label: 'Im selben Netzwerk im Browser öffnen (PC oder Handy): eigene Hintergrundbilder und eigene Logos für jede App hochladen, Hintergrund wählen.' }
     ];
     return rows;
   }
@@ -350,6 +288,7 @@
     void dom.set.offsetWidth;
     dom.set.classList.add('in');
     if (L.home.overlay) L.home.overlay(dom.set.querySelector('.set-panel'), 'settings');
+    frostCentered(dom.set.querySelector('.set-panel'));
     L.home.magReset(true);
     // Infos nachladen (IP, Backend-Status)
     L.backend.tvIp().then(function (ip) { tvIp = ip || 'unbekannt'; if (G.open && CATS[G.cat].id === 'general') renderMain(); });
@@ -654,6 +593,15 @@
   // Texteingabe (Bildschirmtastatur von webOS)
   // ------------------------------------------------------------------
   var PR = null;
+  // Milchglas hinter einer mittig sitzenden Fläche (Höhe gerade halten: mittig auf ganzen Pixeln)
+  function frostCentered(card, top) {
+    if (!card || !L.home.frost) return;
+    card.style.minHeight = '';
+    var w = card.offsetWidth, h = card.offsetHeight;
+    if (h % 2) { h += 1; card.style.minHeight = h + 'px'; }
+    L.home.frost(card, Math.round((1920 - w) / 2), top != null ? top : (1080 - h) / 2, w, h);
+  }
+
   function openPrompt(o) {
     PR = { o: o, ret: S.mode };
     S.mode = 'prompt';
@@ -664,6 +612,7 @@
     inp.setAttribute('inputmode', o.numeric ? 'numeric' : 'text');
     inp.type = o.numeric ? 'tel' : 'text';
     dom.prompt.hidden = false;
+    frostCentered(dom.prompt.querySelector('.prompt-card'), 150);
     setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) { /* ignorieren */ } }, 60);
   }
   function promptSave() {
@@ -718,6 +667,7 @@
       return n;
     });
     dom.sheet.hidden = false;
+    frostCentered(dom.sheet.querySelector('.sheet-card'));
     SH.focus = clamp(focus || 0, 0, entries.length - 1);
     paintSheet();
     if (L.home.overlay && !G.open) L.home.overlay(dom.sheet.querySelector('.sheet-card'), 'sheet');
@@ -748,68 +698,22 @@
 
   // App-Kachel
   function openAppMenu(app, focusLabel) {
-    var list = S.rows[0].items, i = list.indexOf(app);
-    var pv = S.previews[app.id] || {};
-    var entries = [], gal = L.layout.current() === 'galerie';
-    if (L.home.startMove) {
-      if (list.length > 1) entries.push({ label: 'Verschieben', run: function () { L.home.startMove(app); } });
-    } else {
-      if (i > 0) entries.push({ label: 'Nach links verschieben', keep: true, run: function () { moveApp(app, -1); } });
-      if (i < list.length - 1) entries.push({ label: 'Nach rechts verschieben', keep: true, run: function () { moveApp(app, 1); } });
-    }
-    if (gal) {
-      // Galerie: weißes Logo oder farbiges Symbol (eigenes Logo aus dem Web-Backend geht immer vor)
-      entries.push({ label: 'Logo', opts: L.logos.OPTS,
-        get: function () { var t = S.tiles[app.id]; return (t && t.logo) || L.logos.modeOf(app); },
-        set: function (v) {
-          L.preview.setTile(app.id, { logo: v });
-          L.home.refreshInfo();
-          if (S.logos[app.id]) L.toast('Für diese App gibt es ein eigenes Logo aus dem Web-Backend – das bleibt sichtbar');
-          openAppMenu(app, 'Logo');
-        } });
-    } else {
-      entries.push({ label: 'Inhalt der Karte', opts: L.preview.CONTENT_OPTS,
-        get: function () { return L.preview.contentOf(app.id); },
-        set: function (v) {
-          L.preview.setTile(app.id, { content: v });
-          L.home.updateArt(L.home.currentItem(), true, false, true);
-          var miss = (v === 'custom' && !pv.custom) || (v === 'shot' && !pv.shot);
-          if (miss) L.toast(v === 'custom' ? 'Noch kein eigenes Bild – hochladen im Web-Backend' : 'Noch kein Bildschirmfoto – App öffnen und mit Home verlassen');
-          openAppMenu(app, 'Inhalt der Karte');
-        } });
-      if (pv.shot) {
-        entries.push({ label: pv.pinned ? 'Bildschirmfoto freigeben' : 'Bildschirmfoto festhalten', run: function () {
-          L.preview.setPinned(app.id, !pv.pinned).then(function () {
-            L.toast(pv.pinned ? 'Bildschirmfoto festgehalten – wird nicht mehr überschrieben' : 'Bildschirmfoto wird wieder automatisch aktualisiert');
-          });
-        } });
-        entries.push({ label: 'Bildschirmfoto löschen', run: function () {
-          L.preview.remove(app.id, 'shot').then(function () { L.home.updateArt(L.home.currentItem(), true, false, true); L.toast('Bildschirmfoto gelöscht'); });
-        } });
-      }
-      if (pv.custom) {
-        entries.push({ label: 'Eigenes Bild löschen', run: function () {
-          L.preview.remove(app.id, 'custom').then(function () { L.home.updateArt(L.home.currentItem(), true, false, true); L.toast('Eigenes Bild gelöscht'); });
-        } });
-      }
-    }
+    var list = S.rows[0].items, entries = [];
+    if (list.length > 1) entries.push({ label: 'Verschieben', run: function () { L.home.startMove(app); } });
+    // weißes Logo oder farbiges Symbol (eigenes Logo aus dem Web-Backend geht immer vor)
+    entries.push({ label: 'Logo', opts: L.logos.OPTS,
+      get: function () { var t = S.tiles[app.id]; return (t && t.logo) || L.logos.modeOf(app); },
+      set: function (v) {
+        L.preview.setTile(app.id, { logo: v });
+        L.home.refreshInfo();
+        if (S.logos[app.id]) L.toast('Für diese App gibt es ein eigenes Logo aus dem Web-Backend – das bleibt sichtbar');
+        openAppMenu(app, 'Logo');
+      } });
     entries.push({ label: 'Ausblenden', run: function () { hideApp(app); } });
     if (app.removable !== false) entries.push({ label: 'Deinstallieren …', run: function () { confirmUninstall(app); } });
     entries.push({ label: 'Fertig' });
     var f = focusLabel ? entries.findIndex(function (e) { return e.label === focusLabel; }) : 0;
-    openSheet(app.title, gal ? 'App anpassen' : 'Kachel anpassen', entries, Math.max(0, f));
-  }
-
-  function moveApp(app, dir) {
-    var ids = S.rows[0].items.map(function (a) { return a.id; });
-    var i = ids.indexOf(app.id), j = i + dir;
-    if (i < 0 || j < 0 || j >= ids.length) return;
-    ids.splice(i, 1);
-    ids.splice(j, 0, app.id);
-    L.prefs.order = ids;
-    save();
-    L.home.rerender(app.id);
-    openAppMenu(app, dir < 0 ? 'Nach links verschieben' : 'Nach rechts verschieben');
+    openSheet(app.title, 'App anpassen', entries, Math.max(0, f));
   }
 
   // Deinstallieren – mit Rückfrage, die Auswahl steht zuerst auf „Abbrechen“

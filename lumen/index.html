@@ -6,64 +6,22 @@
   <!-- Schrift gleich mit anfordern: sonst lädt sie erst, wenn der erste Text gezeichnet wird -->
   <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/home.css">
-  <link rel="stylesheet" href="css/motion.css">
   <link rel="stylesheet" href="css/settings.css">
   <link rel="stylesheet" href="css/galerie.css">
   <link rel="stylesheet" href="css/boot.css">
 </head>
-<body data-theme="glas">
-  <!-- Hintergrund: Licht in der Farbe der Auswahl -->
+<body>
+  <!-- Hintergrund: dein Bild oder ein Design (bg.js), darüber ein Hauch Abdunklung -->
   <div id="bg">
-    <canvas class="amb" width="192" height="108"></canvas>
-    <canvas class="amb" width="192" height="108"></canvas>
     <div class="shade"></div>
-    <div id="plight"></div>
   </div>
 
-  <!-- Hilfslinien beim strukturierten Aufbau -->
-  <div id="guides"><i class="g g1"></i><i class="g g2"></i><i class="g g3"></i></div>
-
-  <header id="top">
-    <div id="greet"></div>
-    <div id="time" class="glass"><span id="clock"></span><span id="date"></span></div>
-  </header>
-
-  <section id="hero">
-    <h1 id="hero-title"></h1>
-    <div id="hero-tag"><i></i><span></span></div>
-  </section>
-
-  <!-- Vorschaukarte: leicht gekippte Glasplatte (Kante, Schatten und Inhalt auf einer Ebene,
-       damit beim Einfliegen alles zusammen bleibt) -->
-  <div id="art">
-    <div class="art-float">
-    <div class="art-tilt">
-      <div class="art-card">
-        <div class="art-face"></div>
-        <div class="art-gloss"></div>
-      </div>
-    </div>
-    </div>
-  </div>
-
-  <main id="rows">
-    <section id="row-apps">
-      <div class="row-label">Apps</div>
-      <div class="dock">
-        <div class="dock-bg glass"></div>
-        <div class="viewport"><div class="track"></div></div>
-      </div>
-    </section>
-    <section id="row-inputs">
-      <div class="row-label">Eingänge</div>
-      <div class="viewport"><div class="track"></div></div>
-    </section>
-  </main>
+  <!-- Uhr (galerie.js setzt sie oben links bzw. rechts ein) -->
+  <div id="time"><span id="clock"></span></div>
 
   <!-- Einstellungen -->
   <div id="settings" hidden>
-    <div class="set-panel">
+    <div class="set-panel glassy">
       <aside class="set-side">
         <div class="set-brand">
           <div class="set-logo"></div>
@@ -84,7 +42,7 @@
 
   <!-- Kontextmenü (Kachel lange drücken) -->
   <div id="sheet" hidden>
-    <div class="sheet-card">
+    <div class="sheet-card glassy">
       <div class="sheet-title"></div>
       <div class="sheet-sub"></div>
       <div class="sheet-list"></div>
@@ -96,7 +54,7 @@
 
   <!-- Texteingabe -->
   <div id="prompt" hidden>
-    <div class="prompt-card">
+    <div class="prompt-card glassy">
       <div class="prompt-title"></div>
       <div class="prompt-sub"></div>
       <input id="prompt-input" type="text" autocomplete="off" spellcheck="false">
@@ -147,16 +105,13 @@
   <div id="toast"></div>
 
   <script src="js/luna.js"></script>
-  <script src="js/quotes.js"></script>
   <script src="js/core.js"></script>
   <script src="js/data.js"></script>
   <script src="js/bg.js"></script>
   <script src="js/preview.js"></script>
-  <script src="js/greet.js"></script>
   <script src="js/wled.js"></script>
   <script src="js/timing.js"></script>
   <script src="js/anim.js"></script>
-  <script src="js/home.js"></script>
   <script src="js/logos.js"></script>
   <script src="js/galerie.js"></script>
   <script src="js/bar.js"></script>

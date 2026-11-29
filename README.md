@@ -1,7 +1,7 @@
 # Lumen für LG webOS
 
-Ein eigenes Hauptmenü für gerootete LG-Fernseher – mit Glas-Design, großer Vorschaukarte,
-Eingängen und Apps auf einen Blick. Dazu eine Leiste über dem laufenden Bild für die
+Ein eigenes Hauptmenü für gerootete LG-Fernseher – dein Bild bildschirmfüllend, darauf eine
+matte Glasleiste mit weißen Logos, Eingänge und Apps auf einen Blick. Dazu eine Leiste über dem laufenden Bild für die
 Source-Taste, eigene Schnelleinstellungen für die Einstellungen-Taste und ein kleines
 Windows-Programm, das alles per Klick auf den Fernseher bringt.
 
@@ -15,8 +15,8 @@ Windows-Programm, das alles per Klick auf den Fernseher bringt.
 
 | Teil | Was es macht |
 |---|---|
-| **Lumen** (`lumen/`) | Das Hauptmenü: App-Reihe, Eingänge mit Verbunden-Anzeige, Vorschaukarte mit letztem Bildschirm, eigenen Bildern oder HDMI live, Begrüßung, Start-Animation, Hintergründe (App-Farbe, sechs Designs, eigene Bilder), WLED-Licht passend zum Bild, Web-Backend zum Einstellen am Handy oder PC. |
-| **Lumen Leiste** (`leiste/`) | Liegt als Overlay über der laufenden App bzw. dem HDMI-Bild. **Source-Taste:** Eingänge und geöffnete Apps zum Wechseln und Schließen. **Einstellungen-Taste:** Schnelleinstellungen (Helligkeit als Regler, Bild- und Klangmodus, Augenschonend, Audioausgabe, Schlummerfunktion, Bildschirm aus, Multi View). |
+| **Lumen** (`lumen/`) | Das Hauptmenü: Hintergrundbild, Leiste mit weißen Logos (unten oder links), Menü mit Eingängen und Verbunden-Anzeige, Alle Apps, Start-Animation, Hintergründe (drei eingebaute Bilder, sechs Designs, eigene Bilder), WLED-Licht in der Farbe der App, Web-Backend für eigene Bilder und Logos. |
+| **Lumen Leiste** (`leiste/`) | Liegt als Overlay über der laufenden App bzw. dem HDMI-Bild, im Stil des Hauptmenüs. **Source-Taste:** Eingänge und geöffnete Apps zum Wechseln und Schließen. **Einstellungen-Taste:** Schnelleinstellungen (Helligkeit als Regler, Bild- und Klangmodus, Augenschonend, Audioausgabe, Schlummerfunktion, Bildschirm aus, Multi View). |
 | **tvclean** (`tvclean/`) | Root-Skripte: Lumen statt webOS-Home starten, Werbung, Tracking und Firmware-Updates sperren, Apps ausblenden, Kurzbefehle für die Tastenbelegung. Alles umkehrbar. |
 | **Lumen Installer** (`installer/`) | Windows-Programm: Pakete auswählen, Fernseher suchen, installieren. Update oder Komplettinstallation auf einem neuen Fernseher. |
 

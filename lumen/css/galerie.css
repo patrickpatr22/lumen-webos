@@ -1,35 +1,19 @@
 /*
- * Lumen – Darstellung „Galerie“ (body.layout-galerie). Aufbau und Bewegung: js/galerie.js.
+ * Lumen – Startseite („Galerie“). Aufbau und Bewegung: js/galerie.js.
  * Sparsam: kein backdrop-filter, keine großen weichen Schatten, keine Dauer-Animationen.
  * Bewegt werden nur transform und opacity (macht der Grafikchip allein).
  */
-
-/* klassische Startseite aus – der Hintergrund (#bg) bleibt und ist hier die Hauptsache */
-body.layout-galerie #guides, body.layout-galerie #top, body.layout-galerie #hero,
-body.layout-galerie #art, body.layout-galerie #rows, body.layout-galerie #plight { display: none !important; }
-/* nur ein Hauch Abdunklung: oben für die Uhr, unten für die Leiste */
-body.layout-galerie .shade,
-body.layout-galerie[data-bg="image"] .shade,
-body.layout-galerie[data-bg="design"] .shade {
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0) 22%),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0) 34%);
-}
 
 #ga { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
 #ga[hidden] { display: none; }
 
 /* ---------- Uhr ---------- */
 #ga-top { position: absolute; left: 0; top: 0; width: 1920px; height: 200px; pointer-events: none; }
-body.layout-galerie #time {
-  position: absolute; left: 112px; top: 62px; height: auto; padding: 0; gap: 0;
-  background: none; box-shadow: none; border-image: none; border-radius: 0;
-}
-body.layout-galerie #clock {
-  font-size: 66px; font-weight: 300; letter-spacing: 0.01em; color: #fff;
+#time { position: absolute; left: 112px; top: 62px; }
+#clock {
+  font-size: 66px; font-weight: 300; letter-spacing: 0.01em; color: #fff; font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 22px rgba(0, 0, 0, 0.28);
 }
-body.layout-galerie #date { display: none; }
 #ga.v #time { left: auto; right: 112px; }
 
 /* ---------- Menü oben rechts: Eingänge | Hintergrund, Alle Apps, Einstellungen, Anpassen ---------- */
@@ -243,3 +227,14 @@ body.anim #ga-all.enter .ga-gt.f .ga-gf { animation-name: gaTileInF; }
 
 /* Bildschirmschoner: alles aus */
 body.saver #ga { display: none; }
+
+/* ---------- Aufbau: nach der Start-Animation bzw. „Rückkehr mit Home: Sanft“ ---------- */
+body.build-reveal #bg { animation: gaBgIn 700ms ease both; }
+body.quick.build-reveal #bg { animation-duration: 380ms; }
+body.build-reveal #ga-top, body.build-soft #ga-top { animation: gaRise 760ms cubic-bezier(0.2, 0.85, 0.25, 1) 120ms both; }
+body.build-reveal #ga-menu, body.build-soft #ga-menu { animation: gaRise 760ms cubic-bezier(0.2, 0.85, 0.25, 1) 180ms both; }
+body.build-reveal #ga-dock, body.build-soft #ga-dock { animation: gaDockIn 860ms cubic-bezier(0.2, 0.9, 0.25, 1.02) 220ms both; }
+body.build-soft #ga-top, body.build-soft #ga-menu, body.build-soft #ga-dock { animation-duration: 520ms; animation-delay: 0ms; }
+@keyframes gaBgIn { from { opacity: 0; } }
+@keyframes gaRise { from { opacity: 0; transform: translate3d(0, -14px, 0); } }
+@keyframes gaDockIn { from { opacity: 0; transform: translate3d(0, 46px, 0); } }

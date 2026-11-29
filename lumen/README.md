@@ -2,31 +2,32 @@
 
 Eigener Startbildschirm für gerootete LG-Fernseher mit Homebrew Channel. Er arbeitet mit dem Paket **tvclean** zusammen, das die Home- und Source-Taste auf Lumen umlegt.
 
-- Zwei Darstellungen: **Lumen** (klassisch) und **Galerie** – dein Bild bildschirmfüllend, Uhr oben links, schlankes Menü oben rechts (Eingänge | Hintergrund, Alle Apps, Einstellungen, Anpassen), unten eine matte, leicht durchsichtige Leiste mit weißen Logos (oder senkrecht links), Raster „Alle Apps“. Sparsam: kein WebGL, kein Weichzeichner zur Laufzeit.
-- Apps als Kacheln in einem gläsernen Dock. Die Kachelfarbe wird automatisch aus dem App-Symbol gelesen.
-- Große Vorschaukarte rechts oben als leicht gekippte Glasplatte. Sie zeigt den letzten Bildschirm der App, ein eigenes Bild, das App-Symbol oder bei HDMI das Live-Bild – pro App einstellbar.
-- Unter dem App-Namen steht eine Eigenschaft („Video“, „Musik“, „Multimedia“ …).
+- **Galerie**: dein Bild bildschirmfüllend, Uhr oben links, schlankes Menü oben rechts (Eingänge | Hintergrund, Alle Apps, Einstellungen, Anpassen), unten eine matte, leicht durchsichtige Leiste mit weißen Logos (oder senkrecht links), Raster „Alle Apps“. Eine helle Fläche gleitet von Auswahl zu Auswahl, der Name steht darüber.
+- Einstellungen, App-Menü und Dialoge im selben Glas: dein Hintergrundbild weichgezeichnet hinter der Fläche, feine Lichtkante, Auswahl hell und durchscheinend.
+- Weiße Logos automatisch aus dem App-Symbol – pixelgenau in der Größe gezeichnet, in der sie erscheinen – oder eigene aus dem Web-Backend; pro App auch das farbige Symbol.
+- Sparsam: kein WebGL, kein backdrop-filter, keine Dauer-Animationen. Bewegt werden nur `transform` und `opacity`; nichts mit Schrift wird skaliert oder auf halbe Pixel geschoben (bleibt auf dem 4K-Bild scharf).
 - Start-Animation mit dem Lumen-Logo nach dem Einschalten: Blitz (ca. 0,8 s), kurz (ca. 1,4 s, Standard) oder lang (ca. 4,5 s). Die Startseite steht mit dem Stand vom letzten Mal sofort bereit, die App-Liste wird danach abgeglichen.
 - Home-Taste aus einer App: Lumen ist sofort wieder da, genau wie du es verlassen hast.
 - Eingänge (HDMI 1–4) mit eigenen Namen und Symbolen.
-- WLED-LEDs leuchten in Zonen passend zur Startseite. Bei YouTube leuchtet zum Beispiel rechts oben kräftig Rot und atmet und funkelt leicht, der Rest bleibt gedimmt.
-- Optional (Test): Source zeigt über einer laufenden App bzw. einem HDMI-Eingang nur eine Eingangs-Leiste („Lumen Leiste“).
-- Begrüßung klassisch oder mit wechselnden Meme-Zitaten.
-- Optionales Web-Backend: Vorschaubilder vom PC oder Handy aus hochladen.
+- WLED-LEDs leuchten in Zonen in der Farbe der gewählten App.
+- Optional: Source zeigt über einer laufenden App bzw. einem HDMI-Eingang die **Lumen Leiste** (eigene kleine App, sieht aus wie die Leiste von Lumen), die Einstellungen-Taste ihre Schnelleinstellungen.
+- Optionales Web-Backend: eigene Hintergrundbilder und Logos vom PC oder Handy aus hochladen.
 - Bildschirmschoner mit wandernder Uhr auf Schwarz, um das OLED-Panel vor Einbrennen zu schützen.
 - Keine Werbung, keine Konten. Lumen spricht nur mit dem Fernseher selbst und, falls eingerichtet, mit dem WLED-Controller im eigenen Netz.
+
+Seit 1.14 gibt es nur noch diese Darstellung; die klassische Startseite (Reihen, Vorschaukarte, Begrüßung) ist entfernt.
 
 ## Bedienung
 
 | Taste | Funktion |
 |---|---|
-| Pfeiltasten | bewegen |
+| Pfeiltasten | bewegen (Leiste ↔ Menü oben; runter in der Leiste: Alle Apps) |
 | OK | App öffnen bzw. Eingang umschalten |
-| OK gedrückt halten | Kachel anpassen: verschieben, ausblenden, Vorschau festhalten/löschen, Eingang umbenennen |
-| Zurück | Menü schließen bzw. zur ersten Kachel springen |
+| OK gedrückt halten | App: verschieben, Logo (weiß/farbig), ausblenden, deinstallieren · Eingang: umbenennen |
+| Zurück | Menü schließen bzw. zur ersten App springen |
 | Home (mit tvclean) | aus einer App: Startseite, wie du sie verlassen hast · in Lumen: erste App |
 | Source (mit tvclean) | Startseite, erster Eingang (umstellbar auf „Apps“ oder „Leiste über dem Bild“) |
-| Magic Remote | zeigen und klicken; Kacheln in Zeigernähe drehen sich zum Zeiger |
+| Magic Remote | zeigen und klicken; Auswahl und Logo lehnen sich zum Zeiger, Mausrad blättert |
 | beliebige Taste während der Start-Animation | überspringen |
 
 ## Einstellungen („Anpassen“)
@@ -35,49 +36,26 @@ Links stehen die Kategorien, rechts die Optionen. Bei Auswahlfeldern öffnet OK 
 
 | Kategorie | Inhalt |
 |---|---|
-| Allgemein | Home-Taste (letzte Auswahl oder erste App), Source-Taste (Lumen · Eingänge, Lumen · Apps, Leiste über dem Bild), Bildschirmschoner, Version, IP des Fernsehers, Lumen neu laden |
-| Darstellung | Aufbau (Lumen klassisch oder Galerie; bei Galerie: Leiste unten/links, Apps in der Leiste 4–8, Glas dunkel/hell, Logos weiß/farbig), Hintergrund (App-Farbe, 6 Lumen-Designs, 3 eingebaute Bilder, eigene Bilder; Adresse zum Hochladen), Begrüßung (nur klassisch: Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
-| Animationen | Hauptschalter. Tempo-Regler in Prozent für die App-Reihe und die Vorschaukarte (Links/Rechts, Standard 80 %). Einzeln wählbar: Start-Animation (wann und wie lang, mit gemessener Startzeit), Rückkehr mit Home, Vorschau-Wechsel (Einfliegen & Drehen, Aufsteigen, Kippen, Überblenden), Kachel-Auswahl, Zitat-Wechsel, Dauer-Effekte. Mit Vorschau zum Ausprobieren |
-| Vorschau | Inhalt der Karte, automatische Aufnahme, Live-Bild für HDMI, alle Bilder löschen |
+| Allgemein | Home-Taste (letzte Auswahl oder erste App), Source-Taste (Lumen · Eingänge, Lumen · Apps, Leiste über dem Bild), Bildschirmschoner, Lumen als Startseite von webOS, Version, IP des Fernsehers, Lumen neu laden |
+| Darstellung | Leiste unten/links, Apps in der Leiste 4–8, Glas dunkel/hell, Logos weiß/farbig, Hintergrund (3 eingebaute Bilder, 6 Lumen-Designs, eigene Bilder; Adresse zum Hochladen) |
+| Animationen | Hauptschalter, Start-Animation (wann und wie lang, mit gemessener Startzeit), Rückkehr mit Home (sofort oder sanft), Magic-Remote-Effekt, Messwerte, Ausprobieren |
 | Apps | ausgeblendete Apps zurückholen, Reihenfolge zurücksetzen, App-Liste neu laden |
 | Eingänge | welche HDMI-Eingänge erscheinen |
 | Licht (WLED) | Lichtsync, Adresse, Aufteilung, Effekt (Standard: Spot atmet + funkelt), Tempo, Restliche Zonen, Zonen einrichten, Beim Verlassen, Verbindung testen |
 | Web-Backend | Ein/Aus, Adresse für den Browser, Status |
 
-## Vorschaukarte
-
-Was die Karte zeigt, stellst du pro App ein: OK auf der App gedrückt halten → „Inhalt der Karte“, oder im Web-Backend.
-
-| Inhalt | Wirkung |
-|---|---|
-| Automatisch | eigenes Bild, sonst letzter Bildschirm, sonst App-Symbol (Standard) |
-| Eigenes Bild | das hochgeladene Bild (fehlt es: App-Symbol) |
-| Letzter Bildschirm | das Bildschirmfoto beim Verlassen (fehlt es: App-Symbol) |
-| App-Symbol | immer das Symbol |
-
-- **Letzter Bildschirm:** Drückst du in einer App die Home-Taste, nimmt `go-home` (tvclean) vorher ein Bild auf (`executeOneShot` des Capture-Dienstes, 640×360). Kommt ein neues Bild der gerade gewählten App, blendet die Karte weich über.
-- **Festhalten:** OK auf der App gedrückt halten → „Bildschirmfoto festhalten“. Danach wird es nicht mehr überschrieben.
-- **Eigenes Bild:** über das Web-Backend hochladen.
-- **HDMI live:** Bleibt die Auswahl kurz auf einem eingesteckten Eingang, versucht Lumen ihn live zu zeigen (`<video>` mit `ext://hdmi:N`). Die Karte wird dafür flach.
-- Die Karte zeigt keine Zusatztexte. Rahmen, Kante und Schatten liegen auf derselben Grafikebene wie das Bild, damit beim Einfliegen alles zusammen bleibt.
-- Ablage: `/var/lib/webosbrew/lumen/` (`shots/`, `previews/`, `tiles.json`). Übersteht App-Updates.
-- Bei kopiergeschützten Inhalten (Netflix, Prime Video …) bleibt die Aufnahme oft schwarz. Fast leere Aufnahmen (unter 7 KB) verwirft go-home.
-
-## Source-Taste: Leiste über dem Bild (Test)
+## Source-Taste: Leiste über dem Bild
 
 Lumen ist eine normale App: Öffnet sie sich, tritt die laufende App bzw. der HDMI-Eingang in den Hintergrund. Ein echtes Overlay geht nur mit einem anderen Fenstertyp. Dafür gibt es die kleine Zusatz-App **Lumen Leiste** (`de.lumenhome.leiste`, eigenes Paket `lumen-leiste.ipk`). Sie nutzt den Fenstertyp `overlay` (`defaultWindowType` in `appinfo.json`), den webOS über die laufende App legt.
 
-- Einschalten: **Anpassen → Allgemein → Source-Taste → Leiste über dem Bild (Test)**. Lumen legt dann `leiste.on` im gemeinsamen Ordner an.
+- Einschalten: **Anpassen → Allgemein → Source-Taste → Leiste über dem Bild**. Lumen legt dann `leiste.on` im gemeinsamen Ordner an.
 - `go-inputs` (tvclean) öffnet die Leiste nur, wenn gerade eine App oder ein HDMI-Eingang läuft und die Leiste installiert ist. Sonst öffnet sich wie gewohnt Lumen.
-- In der Leiste: Links/Rechts wählt, OK schaltet um, Zurück schließt, nochmal Source springt zum nächsten Eingang. Nach 8 s ohne Taste schließt sie sich.
-- Die Namen der Eingänge kommen aus Lumen (`inputs.json`).
-- Seit Leiste 1.1 zeigt sie auch die im Hintergrund offenen Apps: OK wechselt hin, Hoch → „Schließen“ beendet eine App, „Andere schließen“ räumt auf.
-- Die Einstellungen-Taste öffnet links die Schnelleinstellungen der Leiste (`go-settings`), bedienbar auch mit der Magic Remote.
-- Die Leiste enthält auch die **Schnelleinstellungen** für die Einstellungen-Taste (siehe README der Leiste und `go-settings` in tvclean).
+- Die Leiste sieht aus wie Lumens Leiste. Lumen teilt dafür Glas, Logo-Wahl und Hintergrundbild (`look.json`), die Namen der Eingänge (`inputs.json`) und die App-Liste (`apps.json`).
+- Die Einstellungen-Taste öffnet links die Schnelleinstellungen der Leiste (`go-settings`). Details im README der Leiste.
 
 ## Licht (WLED)
 
-Lumen teilt den LED-Streifen in fünf Zonen: unten links, links, oben, rechts, unten rechts. Mit „Fein“ werden daraus 12 Abschnitte. Jede Zone bekommt die Farbe des Hintergrunds an ihrer Stelle, so wandert das Licht mit der Vorschaukarte. „Restliche Zonen“ legt fest, wie stark die übrigen Bereiche gedimmt werden.
+Lumen teilt den LED-Streifen in fünf Zonen: unten links, links, oben, rechts, unten rechts. Mit „Fein“ werden daraus 12 Abschnitte. Die kräftige Zone leuchtet in der Farbe der gewählten App (aus ihrem Symbol gelesen). „Restliche Zonen“ legt fest, wie stark die übrigen Bereiche gedimmt werden.
 
 Einrichten unter **Licht → Zonen einrichten**:
 
@@ -95,9 +73,9 @@ Effekte:
 
 Ist es unter **Web-Backend** eingeschaltet, startet Lumen einen kleinen Node-Server auf Port 8484 (`backend/server.js`). Die Einstellungen zeigen die Adresse, z. B. `http://192.168.178.45:8484`.
 
-- Startseite im Browser: Status und alle Apps. Pro App: **Inhalt der Kachel** (Automatisch, Eigenes Bild, Letzter Bildschirm, App-Symbol), **Eigenschaft** (Text unter dem Namen, leer = automatisch), eigenes Bild hochladen oder entfernen (JPG/PNG, max. 6 MB).
+- Startseite im Browser: Status, **Hintergrund** (eingebaute Bilder, Designs, eigene Bilder hochladen, wählen, löschen) und alle Apps. Pro App: **Logo** (weiß automatisch oder farbiges Symbol) und eigenes Logo hochladen oder entfernen (PNG, am besten mit durchsichtigem Grund; wird im Browser zugeschnitten).
 - Lumen fragt alle 4 s den Änderungszähler ab und übernimmt Änderungen von selbst.
-- API: `GET /api/status`, `GET /api/rev`, `GET /api/tiles`, `PUT /api/tiles/<app-id>` (`{"content":…, "tag":…}`), `PUT|POST /api/preview/<app-id>`, `DELETE /api/preview/<app-id>`, `GET /media/shots|previews/<app-id>.jpg|png`, `GET /icon/<datei>`.
+- API: `GET /api/status`, `GET /api/rev`, `GET /api/tiles`, `PUT /api/tiles/<app-id>` (`{"logo":"auto"|"icon"}`), `PUT|DELETE /api/logo/<app-id>`, `PUT|DELETE /api/background/<datei>`, `PUT /api/ui` (`{"bg":…}`), `GET /media/logos|backgrounds|walls/…`, `GET /icon/<datei>`.
 - Keine Anmeldung. Es ist nur für das eigene Heimnetz gedacht, deshalb ist es ab Werk aus.
 
 ## Startparameter
@@ -106,7 +84,6 @@ Ist es unter **Web-Backend** eingeschaltet, startet Lumen einen kleinen Node-Ser
 |---|---|
 | `{"focus":"apps"}` | Home-Taste: aus einer App zurück → Auswahl bleibt; in Lumen → erste App |
 | `{"focus":"inputs","key":"source"}` | ersten Eingang auswählen (Source-Taste, umstellbar) |
-| `{"focus":"apps","shot":"<app-id>","t":"<epoch>"}` | frische Aufnahme sofort in der Karte zeigen |
 
 Beispiel:
 
@@ -119,51 +96,45 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | Datei | Aufgabe |
 |---|---|
 | `js/luna.js` | Zugriff auf den webOS-Bus und den Homebrew-Channel-Dienst |
-| `js/core.js` | Einstellungen, Zustand, Farben, Symbole, Logo |
+| `js/core.js` | Einstellungen (mit Übernahme alter Stände), Zustand, Farben, Symbole, Logo |
 | `js/data.js` | App-Liste, Symbole, Eingänge, Zwischenspeicher |
-| `js/home.js` | Startseite (klassisch): Reihen, Fokus, Karte, Magic-Remote-Effekt |
-| `js/galerie.js` | Darstellung „Galerie“: Leiste, Menü, Alle Apps, mattes Glas (einmal vorgerechnet), Navigation, Verschieben; Umschalten (`L.layout`) |
-| `js/logos.js` | weiße Logos: aus dem App-Symbol (Plattenfarbe heraus, Otsu-Schwelle) oder eigenes Logo aus dem Web-Backend |
+| `js/bg.js` | Hintergrund: eingebaute Bilder, Designs, eigene Bilder |
+| `js/preview.js` | gemeinsame Dateien mit dem Web-Backend: eigene Logos, Hintergründe, `tiles.json`, `ui.json` |
+| `js/logos.js` | weiße Logos: aus dem App-Symbol (Plattenfarbe heraus, Otsu-Schwelle, Kantenglättung bleibt) oder eigenes Logo; Zeichnen in Zielgröße über ein Abstandsfeld. Dieselbe Datei nutzt die Lumen Leiste |
+| `js/galerie.js` | Startseite: Leiste, Menü, Alle Apps, Milchglas (auch für Einstellungen und Dialoge), Navigation, Verschieben, Starten |
 | `img/walls/*.jpg` | eingebaute Hintergründe (erzeugt mit `scripts/walls.py`) |
-| `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
-| `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
-| `js/anim.js` | Start-Animation, Aufbau, Neustart-/Standby-Erkennung |
+| `js/anim.js` | Start-Animation, sanfter Aufbau, Neustart-/Standby-Erkennung |
 | `js/system.js` | Apps deinstallieren, Lumen als Startseite von webOS (über tvclean) |
 | `js/timing.js` | Start- und Rückkehrzeiten messen, nächster webOS-Neustart (Anzeige in den Einstellungen, `start.log`) |
 | `js/wled.js` | Zonen, Effekte, Sichern und Wiederherstellen |
 | `js/settings.js` | Einstellungen, Auswahllisten, Regler, Kontextmenüs, Texteingabe |
 | `js/bar.js` | Schalter für die Lumen Leiste (Source über dem Bild) |
-| `js/backend.js`, `backend/` | Web-Backend |
+| `js/backend.js`, `backend/` | Web-Backend; `look.json` für die Leiste |
 | `js/main.js` | Start, Tasten, Sichtbarkeit, Bildschirmschoner |
-| `css/*.css` | `base`, `home`, `motion`, `settings`, `galerie`, `boot` |
+| `css/*.css` | `base`, `settings`, `galerie`, `boot` |
 
-Alle Animationen nutzen nur `transform`/`opacity` bzw. `translate`/`rotate`/`scale`. Beim Durchklicken verteilt Lumen die Arbeit auf mehrere Bilder:
-
-1. Sofort: Kachel und Reihe.
-2. Ein Bild später: Titel.
-3. Nach kurzer Ruhe: Karte, Hintergrund, LEDs.
-
-Bilder werden vorab dekodiert und für die Nachbar-Apps vorgeladen. Außerhalb von webOS (`index.html` im Browser) läuft ein Demo-Modus mit Beispiel-Kacheln.
+Außerhalb von webOS (`index.html` im Browser) läuft ein Demo-Modus mit Beispiel-Apps.
 
 ## Zusammenspiel mit tvclean
 
 - Den Ersatz für den webOS-Home-Screen übernimmt der Home-Wächter von tvclean (`HOME_REDIRECT=1`).
-- LG Input Hook ruft für die Tasten `sh /home/root/go-home` und `sh /home/root/go-inputs` auf.
-- go-home nimmt nur dann Vorschaubilder auf, wenn in Lumen „Automatisch aufnehmen“ an ist (Datei `autoshot.on`).
+- LG Input Hook ruft für die Tasten `sh /home/root/go-home`, `sh /home/root/go-inputs` und `sh /home/root/go-settings` auf.
 - go-inputs öffnet die Lumen Leiste nur, wenn `leiste.on` existiert und eine App bzw. ein HDMI-Eingang läuft.
+- Bildschirmfotos beim Verlassen einer App (für die frühere Vorschaukarte) nimmt go-home nicht mehr auf: Lumen entfernt den Schalter `autoshot.on`.
 
 ## Hintergrund
 
 Anpassen → Darstellung → Hintergrund, oder im Web-Backend unter „Hintergrund“:
 
-- **App-Farbe** – das Licht wechselt mit der ausgewählten App (wie bisher).
-- **Lumen-Designs** – Polarlicht, Tiefsee, Abendrot, Nebel, Graphit, Mitternacht. Reines CSS, kostet keine Leistung.
-- **Eigene Bilder** – im Web-Backend hochladen (JPEG/PNG, max. 12 MB, am besten 1920×1080), dort auswählen oder löschen. Sie liegen in `/var/lib/webosbrew/lumen/backgrounds` und überstehen Updates. Lumen dunkelt sie leicht ab, damit Titel und Kacheln lesbar bleiben.
+- **Eingebaute Bilder** – Gipfel (Standard), Abendsonne, Sternennacht.
+- **Lumen-Designs** – Polarlicht, Tiefsee, Abendrot, Nebel, Graphit, Mitternacht. Reines CSS, kostet keine Leistung; die Leiste ist dann nur getönt.
+- **Eigene Bilder** – im Web-Backend hochladen (JPEG/PNG, max. 12 MB, am besten 1920×1080), dort auswählen oder löschen. Sie liegen in `/var/lib/webosbrew/lumen/backgrounds` und überstehen Updates.
 
 Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächsten Abgleich. Die jeweils neuere Wahl (TV oder Web-Backend) gilt.
 
 ## Versionen
 
+- **1.14.0** – Nur noch die Galerie: klassische Startseite, Vorschaukarte, Begrüßung, App-Farbe als Hintergrund und ihre Einstellungen entfernt (weniger Code und Stylesheets). Einstellungen, App-Menü, Auswahllisten und Texteingabe im Glas der Startseite. Web-Backend nur noch für Hintergründe und Logos.
 - **1.13.1** – Galerie: Leiste unten 28 % breiter, Logos 25 % größer (bei vielen Apps auf Bildschirmbreite begrenzt).
 - **1.13.2** – Galerie: Bildqualität – Logos pixelgenau und glatt, Milchglas ohne Körnung in voller Auflösung, Schrift und Symbole scharf.
 - **1.13.3** – Teilt Glas, Logo-Wahl und Hintergrundbild mit der Lumen Leiste (look.json), damit sie aussieht wie der Startbildschirm.

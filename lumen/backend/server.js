@@ -4,14 +4,11 @@
  * Start (macht Lumen über den Homebrew Channel):  node server.js <port> <datenordner>
  *
  *   GET    /                    Weboberfläche
- *   GET    /api/status          Version, IP, Laufzeit, Apps, Vorschaubilder
- *   GET    /media/<art>/<datei> Vorschaubild (art = shots | previews)
+ *   GET    /api/status          Version, IP, Laufzeit, Apps, eigene Logos, Hintergründe
  *   GET    /icon/<datei>        App-Symbol aus Lumens Zwischenspeicher
- *   PUT    /api/preview/<appId> eigenes Vorschaubild hochladen (JPEG/PNG als Rohdaten)
- *   DELETE /api/preview/<appId> eigenes Vorschaubild entfernen
  *   GET    /api/tiles           Einstellungen pro App (tiles.json)
- *   PUT    /api/tiles/<appId>   {"content": auto|custom|shot|logo, "tag": "Video", "logo": auto|icon} setzen
- *   PUT    /api/logo/<appId>    eigenes Logo für die Galerie (PNG, am besten mit durchsichtigem Grund)
+ *   PUT    /api/tiles/<appId>   {"logo": auto|icon} setzen
+ *   PUT    /api/logo/<appId>    eigenes Logo (PNG, am besten mit durchsichtigem Grund)
  *   DELETE /api/logo/<appId>    eigenes Logo entfernen
  *   GET    /media/logos/<appId>.png, /media/walls/<id>.jpg   eigenes Logo, eingebauter Hintergrund
  *   GET    /api/rev             Änderungszähler (Lumen fragt ihn ab und lädt bei Änderung neu)
@@ -28,7 +25,6 @@ var os = require('os');
 var PORT = parseInt(process.argv[2], 10) || 8484;
 var DATA = process.argv[3] || '/var/lib/webosbrew/lumen';
 var APP = path.resolve(__dirname, '..');
-var MAX_UPLOAD = 6 * 1024 * 1024;
 var started = Date.now();
 // Buffer.from gibt es erst ab Node 4.5 – ältere Fernseher kennen nur new Buffer
 var toBuf = Buffer.from && Buffer.from !== Uint8Array.from ? function (s) { return Buffer.from(s); } : function (s) { return new Buffer(s); };
@@ -77,36 +73,17 @@ function readJSON(file, def) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return def; }
 }
 
+// eigene Logos je App (DATA/logos/<id>.png)
 function listMedia() {
-  var map = {};
-  ['shots', 'previews', 'logos'].forEach(function (kind) {
-    var dir = path.join(DATA, kind), files = [];
-    try { files = fs.readdirSync(dir); } catch (e) { return; }
-    files.forEach(function (f) {
-      var m = f.match(/^(.+)\.(jpg|png|pin)$/);
-      if (!m || !validId(m[1])) return;
-      var id = m[1], p = map[id] || (map[id] = { id: id });
-      if (m[2] === 'pin') { p.pinned = true; return; }
-      var st;
-      try { st = fs.statSync(path.join(dir, f)); } catch (e) { return; }
-      var entry = { file: kind + '/' + f, mtime: st.mtime.getTime(), size: st.size };
-      if (kind === 'logos') { if (m[2] === 'png') p.logo = entry; return; }
-      if (kind === 'previews') p.manual = entry; else p.shot = entry;
-    });
+  var dir = path.join(DATA, 'logos'), files = [], out = [];
+  try { files = fs.readdirSync(dir); } catch (e) { return out; }
+  files.forEach(function (f) {
+    var m = f.match(/^(.+)\.png$/), st;
+    if (!m || !validId(m[1])) return;
+    try { st = fs.statSync(path.join(dir, f)); } catch (e) { return; }
+    out.push({ id: m[1], logo: { file: 'logos/' + f, mtime: st.mtime.getTime(), size: st.size } });
   });
-  return Object.keys(map).map(function (k) { return map[k]; });
-}
-
-// Bild in den dauerhaften Ordner und gespiegelt in den App-Ordner (dort liest Lumen)
-function storePreview(id, buf, ext) {
-  var targets = [path.join(DATA, 'previews'), path.join(APP, 'cache', 'previews')];
-  targets.forEach(function (dir) {
-    mkdirp(dir);
-    ['jpg', 'png'].forEach(function (e) {
-      if (e !== ext) { try { fs.unlinkSync(path.join(dir, id + '.' + e)); } catch (x) { /* fehlte */ } }
-    });
-    fs.writeFileSync(path.join(dir, id + '.' + ext), buf);
-  });
+  return out;
 }
 
 // Eigene Logos (Galerie): DATA/logos/<id>.png, gespiegelt in den App-Ordner
@@ -125,18 +102,9 @@ function listWalls() {
   });
 }
 
-function removePreview(id) {
-  [path.join(DATA, 'previews'), path.join(APP, 'cache', 'previews')].forEach(function (dir) {
-    ['jpg', 'png'].forEach(function (e) {
-      try { fs.unlinkSync(path.join(dir, id + '.' + e)); } catch (x) { /* fehlte */ }
-    });
-  });
-}
-
 // ------------------------------------------------------------------
 // Einstellungen pro App: tiles.json im dauerhaften Ordner (Lumen schreibt dieselbe Datei)
 // ------------------------------------------------------------------
-var CONTENT = ['auto', 'custom', 'shot', 'logo'];
 var rev = Date.now();
 function tilesFile() { return path.join(DATA, 'tiles.json'); }
 function readTiles() {
@@ -152,17 +120,10 @@ function writeTiles(t) {
 }
 function updateTile(id, patch) {
   var t = readTiles(), cur = t[id] || {};
-  if (patch.content !== undefined) {
-    if (CONTENT.indexOf(patch.content) < 0) throw new Error('Inhalt unbekannt');
-    if (patch.content === 'auto') delete cur.content; else cur.content = patch.content;
-  }
+  delete cur.content; delete cur.tag;        // bis 1.13 (Vorschaukarte, Untertitel)
   if (patch.logo !== undefined) {
     if (patch.logo && ['auto', 'icon'].indexOf(patch.logo) < 0) throw new Error('Logo-Art unbekannt');
     if (patch.logo) cur.logo = patch.logo; else delete cur.logo;
-  }
-  if (patch.tag !== undefined) {
-    var tag = String(patch.tag || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32);
-    if (tag) cur.tag = tag; else delete cur.tag;
   }
   if (Object.keys(cur).length) t[id] = cur; else delete t[id];
   writeTiles(t);
@@ -246,7 +207,7 @@ var server = http.createServer(function (req, res) {
       var j;
       try { j = JSON.parse(buf.toString('utf8') || '{}'); } catch (e) { return send(res, 400, { error: 'kein JSON' }); }
       var bg = String(j.bg || '');
-      var okBg = bg === 'accent' || /^design:[a-z]{2,20}$/.test(bg) || (/^image:/.test(bg) && validBgFile(bg.slice(6))) ||
+      var okBg = /^design:[a-z]{2,20}$/.test(bg) || (/^image:/.test(bg) && validBgFile(bg.slice(6))) ||
         (/^wall:[a-z]{2,20}$/.test(bg) && listWalls().some(function (w) { return 'wall:' + w.id === bg; }));
       if (!okBg) return send(res, 400, { error: 'unbekannter Hintergrund' });
       var u = readUi(); u.bg = bg; u.stamp = Date.now();
@@ -261,7 +222,7 @@ var server = http.createServer(function (req, res) {
       if (!validBgFile(bname)) return send(res, 400, { error: 'ungültiger Name' });
       bgDirs().forEach(function (d) { try { fs.unlinkSync(path.join(d, bname)); } catch (e) { /* schon weg */ } });
       var u0 = readUi();
-      if (u0.bg === 'image:' + bname) { u0.bg = 'accent'; u0.stamp = Date.now(); writeUi(u0); } else rev = Date.now();
+      if (u0.bg === 'image:' + bname) { u0.bg = 'wall:gipfel'; u0.stamp = Date.now(); writeUi(u0); } else rev = Date.now();
       return send(res, 200, { ok: true });
     }
     if (req.method === 'PUT' || req.method === 'POST') {
@@ -327,36 +288,6 @@ var server = http.createServer(function (req, res) {
   }
   if (req.method === 'GET' && (m = url.match(/^\/icon\/([A-Za-z0-9._-]+\.(png|jpg|jpeg))$/)) && m[1].indexOf('..') < 0) {
     return serveFile(res, path.join(APP, 'cache', m[1]), m[2] === 'png' ? 'image/png' : 'image/jpeg');
-  }
-  if (req.method === 'GET' && (m = url.match(/^\/media\/(shots|previews)\/([^/]+)\.(jpg|png)$/))) {
-    if (!validId(decodeURIComponent(m[2]))) return send(res, 400, { error: 'ungültig' });
-    return serveFile(res, path.join(DATA, m[1], decodeURIComponent(m[2]) + '.' + m[3]), m[3] === 'png' ? 'image/png' : 'image/jpeg');
-  }
-  if ((m = url.match(/^\/api\/preview\/([^/]+)$/))) {
-    var id = decodeURIComponent(m[1]);
-    if (!validId(id)) return send(res, 400, { error: 'ungültige App-ID' });
-    if (req.method === 'DELETE') {
-      removePreview(id);
-      rev = Date.now();
-      return send(res, 200, { ok: true });
-    }
-    if (req.method === 'PUT' || req.method === 'POST') {
-      var chunks = [], size = 0, tooBig = false;
-      req.on('data', function (c) {
-        size += c.length;
-        if (size > MAX_UPLOAD) { tooBig = true; return; }
-        chunks.push(c);
-      });
-      req.on('end', function () {
-        if (tooBig) return send(res, 413, { error: 'Bild zu groß (max. 6 MB)' });
-        var buf = Buffer.concat(chunks), ext = sniff(buf);
-        if (!ext) return send(res, 415, { error: 'nur JPEG oder PNG' });
-        try { storePreview(id, buf, ext); } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
-        rev = Date.now();
-        send(res, 200, { ok: true, file: 'previews/' + id + '.' + ext });
-      });
-      return null;
-    }
   }
   send(res, 404, { error: 'nicht gefunden' });
   return null;

@@ -29,9 +29,11 @@ Gemeinsame Daten liegen in `/var/lib/webosbrew/lumen/` und überstehen App-Updat
 | Datei | Schreibt | Liest |
 |---|---|---|
 | `inputs.json`, `apps.json` | Lumen | Leiste (Namen, Symbole, App-Liste) |
-| `tiles.json`, `ui.json`, `backgrounds/` | Lumen, Web-Backend | Lumen |
-| `shots/`, `previews/` | go-home, Web-Backend | Lumen (Vorschaukarte) |
-| `leiste.on`, `autoshot.on` | Lumen | go-inputs, go-home |
+| `look.json` | Lumen | Leiste (Glas, Logo-Wahl, Pfad des Hintergrundbilds) |
+| `tiles.json`, `logos/` | Lumen, Web-Backend | Lumen, Leiste (Logo-Wahl, eigene Logos) |
+| `ui.json`, `backgrounds/` | Lumen, Web-Backend | Lumen |
+| `leiste.on` | Lumen | go-inputs |
+| `autoshot.on` (bis 1.13) | – | go-home; Lumen 1.14 entfernt die Datei |
 
 Systemaufrufe laufen über den Luna-Bus. Was eine normale App nicht darf (Apps schließen, Einstellungen
 setzen, Dateien schreiben), geht als root über den Homebrew Channel
@@ -68,10 +70,8 @@ Stylesheets und Skripte einer App zu `css/app.css` und `js/app.js` zusammen (mit
 Der Fernseher lädt beim Start so zwei statt zwanzig Dateien. Zum Ausprobieren:
 `node scripts/bundle.js lumen /tmp/lumen-app`.
 
-Die weichen Schatten (Glas-Dock, Uhr, Vorschaukarte, Eingänge, Kacheln) sind fertige Bilder in
-`lumen/img/shadow-*.png`, erzeugt mit `python3 scripts/make-shadows.py` (numpy, Pillow). Wer einen
-Schatten oder eine Größe ändert, passt dort die Werte an und übernimmt die ausgegebenen Zahlen in
-`border-image` (base.css, home.css).
+`lumen/js/logos.js` und `leiste/js/logos.js` sind dieselbe Datei (die Tests prüfen das): wer die weißen
+Logos ändert, kopiert sie in beide Apps.
 
 Einzeln (ungebündelt): `ares-package lumen`, `ares-package leiste`, `sh installer/build.sh`.
 
@@ -94,9 +94,9 @@ pip install playwright && playwright install chrome
 python3 tests/ui/lumen_test.py
 ```
 
-Die UI-Tests prüfen unter anderem Start-Animation, Vorschaukarte, Einstellungen, WLED, Web-Backend
+Die UI-Tests prüfen unter anderem Start-Animation, Galerie (Leiste, Menü, Alle Apps, Logos, Glas), Einstellungen, WLED, Web-Backend
 (echter Node-Server), Hintergründe, Source-Leiste (offene Apps, Schließen, vorgeladene Apps) und die
-Schnelleinstellungen mit Tastatur und Maus, dazu Leistung (eine Hintergrundebene, kein Neuaufbau bei
+Schnelleinstellungen mit Tastatur und Maus, dazu Leistung (keine alten Ebenen, kein Neuaufbau bei
 geändertem Eingangsstatus, Ruhe nach der Rückkehr) und Ein/Aus über `tvpower`. Mit `LUMEN_DIR` und
 `LEISTE_DIR` lassen sie sich auf gebündelte Ordner oder entpackte IPKs richten:
 

@@ -1,10 +1,7 @@
 /*
- * Lumen – Grundlagen (1920×1080): Schrift, Farben, Glas-Material, Hintergrund,
- * Kopfzeile, Hinweis, Bildschirmschoner.
- *
- * Design: Glas (body[data-theme="glas"]). Bewegung hängt an Klassen am body
- * (anim, a-float, a-breathe, a-pointer, a-ambient) und an data-swap/data-select –
- * siehe motion.css. Alles Animierte läuft über transform/opacity (Grafikchip).
+ * Lumen – Grundlagen (1920×1080): Schrift, Farben, Hintergrund, Hinweis, Bildschirmschoner.
+ * Die Startseite selbst: galerie.css. Bewegung hängt an den Klassen anim und a-pointer am body;
+ * alles Animierte läuft über transform/opacity (Grafikchip).
  */
 
 @font-face {
@@ -19,19 +16,14 @@
   --text: rgba(255, 255, 255, 0.96);
   --text-2: rgba(255, 255, 255, 0.66);
   --text-3: rgba(255, 255, 255, 0.42);
-  --pad-x: 120px;
-  /* App-Reihe: 5 ganze Kacheln (5 × 304 + 4 × 40 = 1680), nie eine angeschnittene */
-  --tile-w: 304px;
-  --tile-h: 182px;
-  --tile-r: 36px;
-  --gap: 40px;
-  --dock-pad: 34px;    /* kleiner als --gap: die Nachbarkachel bleibt unsichtbar */
-  /* Zeitfaktoren aus den Tempo-Reglern (main.js) */
-  --tk: 1.25;
-  --ck: 1.25;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.3, 1.4, 0.5, 1);
-  --pop: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  /* Glas wie Lumens Leiste (auch Einstellungen, Menüs, Hinweise) */
+  --glass: rgba(20, 24, 34, 0.56);
+  --glass-dense: rgba(16, 19, 28, 0.82);
+  --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --pick: rgba(255, 255, 255, 0.22);
+  --pick-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.30);
 }
 
 * { box-sizing: border-box; }
@@ -52,164 +44,18 @@ html, body {
 svg.plain { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Im Hintergrund und im Bildschirmschoner laufen keine Animationen weiter */
-body.paused *, body.saver #bg *, body.saver #art *, body.saver .tile-mag, body.saver .tile-face {
-  animation-play-state: paused !important;
-}
+body.paused *, body.saver #bg * { animation-play-state: paused !important; }
 
-/* =====================================================================
-   Glas-Material: heller Verlauf, helle Kante oben links, weicher Schatten.
-   Bewusst ohne Weichzeichner (backdrop-filter) – der kostet auf TV-Chips viel.
-   ===================================================================== */
-.glass {
-  background:
-    radial-gradient(120% 90% at 50% -30%, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0) 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 58%, rgba(255, 255, 255, 0.09) 100%);
-  /* nur die feinen Kanten als box-shadow; das weiche Licht unten innen und der große Schatten
-     (0 30px 70px) kommen als fertiges Bild – siehe „Weiche Schatten als Bild“ unten */
-  box-shadow:
-    inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.50),
-    inset -1px -1px 0.5px rgba(255, 255, 255, 0.16),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-}
-
-/* =====================================================================
-   Weiche Schatten als Bild (9-Slice, erzeugt mit scripts/make-shadows.py).
-   Große weiche box-shadows kosteten beim Neuzeichnen (z. B. nach der Rückkehr aus einer App,
-   wenn webOS die Grafik freigegeben hat) mehr als die Hälfte der Zeit. Als Bild sehen sie gleich
-   aus und kosten fast nichts. Gezeichnet als border-image mit outset: liegt wie box-shadow
-   außerhalb der Fläche, ohne die Seite zu vergrößern, und unter dem Inhalt.
-   Werte aus make-shadows.py: Schnitt (= Breite in px) / Rand außen (T R B L).
-   ===================================================================== */
-.dock-bg, #time, .art-card, .chip, .tile-face { border-style: solid; border-width: 0; }
-.dock-bg { border-image: url(../img/shadow-dock.png) 207 306 267 306 / 207px 306px 267px 306px / 77px 107px 137px 107px; }
-#time { border-image: url(../img/shadow-pill.png) 107 256 167 256 / 107px 256px 167px 256px / 77px 107px 137px 107px; }
-
-/* ---------- Hintergrund ---------- */
+/* ---------- Hintergrund: eingebautes Bild, eigenes Bild oder Design (js/bg.js) ---------- */
 #bg { position: fixed; inset: 0; overflow: hidden; transition: opacity 360ms ease; }
-/* App-Farbe: Licht UND Abdunklung stecken in einer undurchsichtigen Mini-Leinwand (home.js),
-   damit der Grafikchip pro Bild nur eine bildschirmgroße Ebene zeichnet statt drei.
-   Die gerade nicht gezeigte Leinwand wird nach dem Überblenden ganz ausgeblendet. */
-.amb {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 700ms ease, visibility 0s linear 700ms;
-}
-.amb.on { opacity: 1; visibility: visible; transition: opacity 700ms ease; }
-/* Nur wenn das Licht wandern soll, braucht es Rand (und eine eigene Ebene) */
-body.a-ambient .amb { left: -6%; top: -6%; width: 112%; height: 112%; will-change: opacity, transform; }
-body[data-bg="accent"]:not(.a-ambient) .shade { display: none; }   /* steckt dann in der Leinwand */
+#bg-image { position: absolute; inset: 0; background: center / cover no-repeat; transition: opacity 500ms ease; }
+/* nur ein Hauch Abdunklung: oben für die Uhr, unten für die Leiste */
 .shade {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(7, 8, 12, 0) 0%, rgba(7, 8, 12, 0.30) 55%, rgba(7, 8, 12, 0.82) 100%),
-    radial-gradient(1400px 900px at 50% 40%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.42) 100%);
-}
-#plight { display: none; }
-
-/* Zwischen zwei Aufrufen nichts zeigen (verhindert ein Aufblitzen der alten Ansicht) */
-
-/* ---------- Kopfzeile ---------- */
-#top {
-  position: absolute;
-  top: 46px;
-  left: var(--pad-x);
-  right: var(--pad-x);
-  height: 64px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-#greet {
-  max-width: 1180px;
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
-  color: rgba(255, 255, 255, 0.88);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: opacity 360ms ease, transform 360ms var(--ease);
-}
-/* Meme-Zitate: kleiner und dezenter */
-/* Text-Wechsel (Schreibmaschine) bleibt im Gruß, die übrige Seite wird dafür nicht neu gesetzt */
-#greet { contain: layout style; }
-#greet.quote { font-size: 24px; font-weight: 500; letter-spacing: 0; color: rgba(255, 255, 255, 0.60); }
-#greet.out { opacity: 0; transform: translateY(-6px); }
-#greet .caret {
-  display: inline-block;
-  width: 2px;
-  height: 0.95em;
-  margin-left: 3px;
-  vertical-align: -0.12em;
-  background: currentColor;
-  animation: caret 900ms steps(1) infinite;
-}
-@keyframes caret { 50% { opacity: 0; } }
-#greet[hidden] { display: block; visibility: hidden; }
-
-#time {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: 62px;
-  padding: 0 28px;
-  border-radius: 999px;
-}
-#clock { font-size: 29px; font-weight: 600; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
-#date { font-size: 22px; font-weight: 500; color: var(--text-2); padding-left: 16px; border-left: 1.5px solid rgba(255, 255, 255, 0.20); }
-
-/* ---------- Hinweis ---------- */
-#toast {
-  position: fixed;
-  left: 50%;
-  top: 132px;
-  max-width: 1500px;
-  padding: 18px 34px;
-  border-radius: 999px;
-  font-size: 24px;
-  font-weight: 600;
-  white-space: nowrap;
-  background: linear-gradient(180deg, rgba(52, 56, 70, 0.97), rgba(32, 35, 46, 0.97));
-  box-shadow: inset 1.5px 1.5px 0.5px rgba(255, 255, 255, 0.35), 0 20px 50px rgba(0, 0, 0, 0.5);
-  transform: translate(-50%, -20px);
-  opacity: 0;
-  transition: opacity 260ms ease, transform 320ms var(--ease);
-  pointer-events: none;
-  z-index: 50;
-}
-#toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-/* ---------- Bildschirmschoner (OLED-Schutz) ---------- */
-#saver { position: fixed; inset: 0; background: #000; cursor: none; z-index: 40; }
-#saver[hidden] { display: none; }
-#saver-clock {
-  position: absolute;
-  font-size: 150px;
-  font-weight: 200;
-  letter-spacing: -4px;
-  color: rgba(255, 255, 255, 0.42);
-  font-variant-numeric: tabular-nums;
-  transition: opacity 1400ms ease;
-}
-#saver-clock.hide { opacity: 0; }
-
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-
-/* ---------- Hintergrund: App-Farbe, Lumen-Designs, eigenes Bild (js/bg.js) ---------- */
-#bg-image { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; visibility: hidden; transition: opacity 500ms ease, visibility 0s linear 500ms; }
-body[data-bg="design"] #bg-image, body[data-bg="image"] #bg-image { opacity: 1; visibility: visible; transition: opacity 500ms ease; }
-body[data-bg="design"] .amb, body[data-bg="image"] .amb { visibility: hidden; }
-/* eigene Bilder etwas abdunkeln, damit Titel und Kacheln lesbar bleiben */
-body[data-bg="image"] .shade {
-  background:
-    linear-gradient(180deg, rgba(7, 8, 12, 0.35) 0%, rgba(7, 8, 12, 0.45) 55%, rgba(7, 8, 12, 0.85) 100%),
-    radial-gradient(1400px 900px at 50% 40%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.45) 100%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0) 22%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0) 34%);
 }
 .bgd-aurora {
   background:
@@ -265,9 +111,40 @@ body[data-bg="image"] .shade {
     radial-gradient(60% 40% at 50% 120%, rgba(40, 70, 170, 0.4), rgba(40, 70, 170, 0) 70%),
     linear-gradient(180deg, #070a18, #020205) !important;
 }
-/* Designs: unten weniger abdunkeln, damit die Farben auch hinter den Kacheln leben */
-body[data-bg="design"] .shade {
-  background:
-    linear-gradient(180deg, rgba(7, 8, 12, 0) 0%, rgba(7, 8, 12, 0.14) 55%, rgba(7, 8, 12, 0.62) 100%),
-    radial-gradient(1400px 900px at 50% 40%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.30) 100%);
+
+/* ---------- Hinweis ---------- */
+#toast {
+  position: fixed;
+  left: 0; right: 0; margin: 0 auto; width: max-content;   /* mittig ohne halbe Pixel */
+  top: 132px;
+  max-width: 1500px;
+  padding: 18px 34px;
+  border-radius: 999px;
+  font-size: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--glass-dense);
+  box-shadow: var(--glass-edge), 0 20px 50px rgba(0, 0, 0, 0.35);
+  transform: translateY(-20px);
+  opacity: 0;
+  transition: opacity 260ms ease, transform 320ms var(--ease);
+  pointer-events: none;
+  z-index: 50;
 }
+#toast.show { opacity: 1; transform: none; }
+
+/* ---------- Bildschirmschoner (OLED-Schutz) ---------- */
+#saver { position: fixed; inset: 0; background: #000; cursor: none; z-index: 40; }
+#saver[hidden] { display: none; }
+#saver-clock {
+  position: absolute;
+  font-size: 150px;
+  font-weight: 200;
+  letter-spacing: -4px;
+  color: rgba(255, 255, 255, 0.42);
+  font-variant-numeric: tabular-nums;
+  transition: opacity 1400ms ease;
+}
+#saver-clock.hide { opacity: 0; }
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
