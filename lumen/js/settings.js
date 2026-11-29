@@ -71,20 +71,20 @@
   }
 
   function rowsLook() {
-    var p = L.prefs, glass = L.layout.current() === 'glass', rows = [
+    var p = L.prefs, gal = L.layout.current() === 'galerie', g = p.galerie, rows = [
       { t: 'head', label: 'Aufbau' },
-      { t: 'select', label: 'Darstellung', opts: [['classic', 'Lumen (klassisch)'], ['glass', 'Glas – neuer Aufbau']],
+      { t: 'select', label: 'Darstellung', opts: [['classic', 'Lumen (klassisch)'], ['galerie', 'Galerie – Bild mit Leiste']],
         get: function () { return L.layout.current(); }, set: function (v) { L.layout.set(v); } }
     ];
-    if (glass) {
+    if (gal) {
       rows.push(
-        { t: 'select', label: 'Bühne', opts: [['app', 'Bild der App, sonst Hintergrund'], ['wall', 'Immer der Hintergrund']],
-          get: function () { return p.glass.stage; }, set: function (v) { p.glass.stage = v; L.home.refreshInfo(); } },
-        { t: 'select', label: 'Glas', opts: [['clear', 'Klar – kräftige Lichtbrechung'], ['regular', 'Ausgewogen'], ['frosted', 'Matt – ruhiger']],
-          get: function () { return p.glass.look; }, set: function (v) { p.glass.look = v; L.home.relayout(); } },
-        { t: 'note', label: L.glass.glOk()
-          ? 'Das Glas bricht Licht und Hintergrund wie echtes Glas. Bild der App: der letzte Bildschirm (Home-Taste) oder ein eigenes Bild aus dem Web-Backend. Apps verschieben: OK lange drücken → Verschieben.'
-          : 'Dieser Fernseher stellt kein WebGL bereit – das Glas erscheint ohne Lichtbrechung.' }
+        { t: 'select', label: 'Leiste', opts: [['bottom', 'Unten'], ['left', 'Links']],
+          get: function () { return g.dock; }, set: function (v) { g.dock = v; L.home.relayout(); } },
+        { t: 'select', label: 'Glas der Leiste', opts: [['dark', 'Dunkel getönt'], ['light', 'Hell']],
+          get: function () { return g.tint; }, set: function (v) { g.tint = v; L.home.relayout(); } },
+        { t: 'select', label: 'Logos', opts: [['auto', 'Weiß'], ['icon', 'App-Symbole in Farbe']],
+          get: function () { return g.logos; }, set: function (v) { g.logos = v; L.home.refreshInfo(); } },
+        { t: 'note', label: 'Die weißen Logos entstehen aus den App-Symbolen. Eigene Logos lädst du im Web-Backend hoch (Apps → Logo) – sie erscheinen ebenfalls weiß. Apps verschieben: OK lange drücken → Verschieben.' }
       );
     }
     rows.push(
@@ -97,6 +97,9 @@
           p.backend.on = true; save(); backendState = { text: 'startet …', url: '' };
           L.backend.start().then(updateWeb).then(function () { if (G.open) rerenderKeep(); });
         } },
+    );
+    if (gal) return rows;                               // Begrüßung gibt es nur in der klassischen Ansicht
+    rows.push(
       { t: 'head', label: 'Begrüßung' },
       { t: 'select', label: 'Begrüßung', opts: [['classic', 'Klassisch'], ['quotes', 'Meme-Zitate'], ['off', 'Aus']],
         get: function () { return p.greet; }, set: function (v) { p.greet = v; L.greet.next(); } }
@@ -321,7 +324,7 @@
   // ------------------------------------------------------------------
   var G = { open: false, cat: 0, area: 'side', focus: 0, stack: [], rows: [], nodes: [], catNodes: [], ret: 'home' };
 
-  function openSettings(catId) {
+  function openSettings(catId, focusLabel) {
     if (S.mode === 'sheet') closeSheet();
     G.open = true;
     G.ret = 'home';
@@ -335,6 +338,10 @@
     dom.ver.textContent = 'Lumen ' + L.VERSION;
     renderCats();
     renderMain();
+    if (focusLabel) {                                   // gleich auf eine bestimmte Zeile (z. B. „Hintergrund“)
+      var fi = G.rows.findIndex(function (r) { return r.label === focusLabel && r.t !== 'info'; });
+      if (fi >= 0) { G.area = 'main'; G.focus = fi; paint(); }
+    }
     dom.set.hidden = false;
     dom.set.classList.remove('in');
     void dom.set.offsetWidth;
@@ -740,42 +747,54 @@
   function openAppMenu(app, focusLabel) {
     var list = S.rows[0].items, i = list.indexOf(app);
     var pv = S.previews[app.id] || {};
-    var entries = [], glass = !!L.home.startMove;
-    if (glass) {
+    var entries = [], gal = L.layout.current() === 'galerie';
+    if (L.home.startMove) {
       if (list.length > 1) entries.push({ label: 'Verschieben', run: function () { L.home.startMove(app); } });
     } else {
       if (i > 0) entries.push({ label: 'Nach links verschieben', keep: true, run: function () { moveApp(app, -1); } });
       if (i < list.length - 1) entries.push({ label: 'Nach rechts verschieben', keep: true, run: function () { moveApp(app, 1); } });
     }
-    entries.push({ label: glass ? 'Bild auf der Bühne' : 'Inhalt der Karte', opts: L.preview.CONTENT_OPTS,
-      get: function () { return L.preview.contentOf(app.id); },
-      set: function (v) {
-        L.preview.setTile(app.id, { content: v });
-        L.home.updateArt(L.home.currentItem(), true, false, true);
-        var miss = (v === 'custom' && !pv.custom) || (v === 'shot' && !pv.shot);
-        if (miss) L.toast(v === 'custom' ? 'Noch kein eigenes Bild – hochladen im Web-Backend' : 'Noch kein Bildschirmfoto – App öffnen und mit Home verlassen');
-        openAppMenu(app, glass ? 'Bild auf der Bühne' : 'Inhalt der Karte');
-      } });
-    if (pv.shot) {
-      entries.push({ label: pv.pinned ? 'Bildschirmfoto freigeben' : 'Bildschirmfoto festhalten', run: function () {
-        L.preview.setPinned(app.id, !pv.pinned).then(function () {
-          L.toast(pv.pinned ? 'Bildschirmfoto festgehalten – wird nicht mehr überschrieben' : 'Bildschirmfoto wird wieder automatisch aktualisiert');
-        });
-      } });
-      entries.push({ label: 'Bildschirmfoto löschen', run: function () {
-        L.preview.remove(app.id, 'shot').then(function () { L.home.updateArt(L.home.currentItem(), true, false, true); L.toast('Bildschirmfoto gelöscht'); });
-      } });
-    }
-    if (pv.custom) {
-      entries.push({ label: 'Eigenes Bild löschen', run: function () {
-        L.preview.remove(app.id, 'custom').then(function () { L.home.updateArt(L.home.currentItem(), true, false, true); L.toast('Eigenes Bild gelöscht'); });
-      } });
+    if (gal) {
+      // Galerie: weißes Logo oder farbiges Symbol (eigenes Logo aus dem Web-Backend geht immer vor)
+      entries.push({ label: 'Logo', opts: L.logos.OPTS,
+        get: function () { var t = S.tiles[app.id]; return (t && t.logo) || L.logos.modeOf(app); },
+        set: function (v) {
+          L.preview.setTile(app.id, { logo: v });
+          L.home.refreshInfo();
+          if (S.logos[app.id]) L.toast('Für diese App gibt es ein eigenes Logo aus dem Web-Backend – das bleibt sichtbar');
+          openAppMenu(app, 'Logo');
+        } });
+    } else {
+      entries.push({ label: 'Inhalt der Karte', opts: L.preview.CONTENT_OPTS,
+        get: function () { return L.preview.contentOf(app.id); },
+        set: function (v) {
+          L.preview.setTile(app.id, { content: v });
+          L.home.updateArt(L.home.currentItem(), true, false, true);
+          var miss = (v === 'custom' && !pv.custom) || (v === 'shot' && !pv.shot);
+          if (miss) L.toast(v === 'custom' ? 'Noch kein eigenes Bild – hochladen im Web-Backend' : 'Noch kein Bildschirmfoto – App öffnen und mit Home verlassen');
+          openAppMenu(app, 'Inhalt der Karte');
+        } });
+      if (pv.shot) {
+        entries.push({ label: pv.pinned ? 'Bildschirmfoto freigeben' : 'Bildschirmfoto festhalten', run: function () {
+          L.preview.setPinned(app.id, !pv.pinned).then(function () {
+            L.toast(pv.pinned ? 'Bildschirmfoto festgehalten – wird nicht mehr überschrieben' : 'Bildschirmfoto wird wieder automatisch aktualisiert');
+          });
+        } });
+        entries.push({ label: 'Bildschirmfoto löschen', run: function () {
+          L.preview.remove(app.id, 'shot').then(function () { L.home.updateArt(L.home.currentItem(), true, false, true); L.toast('Bildschirmfoto gelöscht'); });
+        } });
+      }
+      if (pv.custom) {
+        entries.push({ label: 'Eigenes Bild löschen', run: function () {
+          L.preview.remove(app.id, 'custom').then(function () { L.home.updateArt(L.home.currentItem(), true, false, true); L.toast('Eigenes Bild gelöscht'); });
+        } });
+      }
     }
     entries.push({ label: 'Ausblenden', run: function () { hideApp(app); } });
     if (app.removable !== false) entries.push({ label: 'Deinstallieren …', run: function () { confirmUninstall(app); } });
     entries.push({ label: 'Fertig' });
     var f = focusLabel ? entries.findIndex(function (e) { return e.label === focusLabel; }) : 0;
-    openSheet(app.title, 'Kachel anpassen', entries, Math.max(0, f));
+    openSheet(app.title, gal ? 'App anpassen' : 'Kachel anpassen', entries, Math.max(0, f));
   }
 
   function moveApp(app, dir) {

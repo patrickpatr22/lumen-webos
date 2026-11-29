@@ -1,0 +1,171 @@
+/*
+ * Lumen – Darstellung „Galerie“ (body.layout-galerie). Aufbau und Bewegung: js/galerie.js.
+ * Sparsam: kein backdrop-filter, keine großen weichen Schatten, keine Dauer-Animationen.
+ * Bewegt werden nur transform und opacity (macht der Grafikchip allein).
+ */
+
+/* klassische Startseite aus – der Hintergrund (#bg) bleibt und ist hier die Hauptsache */
+body.layout-galerie #guides, body.layout-galerie #top, body.layout-galerie #hero,
+body.layout-galerie #art, body.layout-galerie #rows, body.layout-galerie #plight { display: none !important; }
+/* nur ein Hauch Abdunklung: oben für die Uhr, unten für die Leiste */
+body.layout-galerie .shade,
+body.layout-galerie[data-bg="image"] .shade,
+body.layout-galerie[data-bg="design"] .shade {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0) 22%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0) 34%);
+}
+
+#ga { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+#ga[hidden] { display: none; }
+
+/* ---------- Uhr ---------- */
+#ga-top { position: absolute; left: 0; top: 0; width: 1920px; height: 200px; pointer-events: none; }
+body.layout-galerie #time {
+  position: absolute; left: 112px; top: 62px; height: auto; padding: 0; gap: 0;
+  background: none; box-shadow: none; border-image: none; border-radius: 0;
+}
+body.layout-galerie #clock {
+  font-size: 66px; font-weight: 300; letter-spacing: 0.01em; color: #fff;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.28);
+}
+body.layout-galerie #date { display: none; }
+#ga.v #time { left: auto; right: 112px; }
+
+/* ---------- Menü oben rechts: Eingänge | Hintergrund, Alle Apps, Einstellungen, Anpassen ---------- */
+#ga-menu {
+  position: absolute; right: 100px; top: 64px;
+  display: flex; align-items: flex-start; gap: 8px;
+  transition: opacity 260ms ease;
+}
+.ga-mi { position: relative; width: 70px; display: flex; flex-direction: column; align-items: center; }
+.ga-mc {
+  position: relative; width: 64px; height: 64px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+.ga-mc svg {
+  width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.25));
+}
+.ga-mi.off .ga-mc svg { opacity: 0.5; }
+.ga-dot { position: absolute; right: 13px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: 0; }
+.ga-dot.on { opacity: 0.95; }
+.ga-ml {
+  position: absolute; top: 74px; left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font-size: 20px; font-weight: 560; color: #fff;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
+  opacity: 0; transition: opacity 180ms ease;
+}
+.ga-mi.f .ga-mc { background: rgba(255, 255, 255, 0.24); transform: scale(1.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.ga-mi.f .ga-ml { opacity: 1; }
+.ga-sep { width: 1.5px; height: 30px; margin: 17px 12px 0; background: rgba(255, 255, 255, 0.38); border-radius: 1px; }
+
+/* Leiste links: Menü als Liste unten rechts (Name links, Symbol rechts) */
+#ga.v #ga-menu { top: auto; bottom: 76px; flex-direction: column; align-items: flex-end; gap: 4px; }
+#ga.v .ga-mi { width: auto; flex-direction: row-reverse; align-items: center; height: 58px; padding: 0 6px 0 22px; border-radius: 29px; transition: background-color 200ms ease; }
+#ga.v .ga-mc { width: 46px; height: 46px; }
+#ga.v .ga-mc svg { width: 26px; height: 26px; }
+#ga.v .ga-ml { position: static; transform: none; opacity: 0.82; font-size: 22px; margin-right: 6px; }
+#ga.v .ga-mi.f { background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+#ga.v .ga-mi.f .ga-mc { background: none; box-shadow: none; transform: none; }
+#ga.v .ga-mi.f .ga-ml { opacity: 1; }
+#ga.v .ga-sep { width: 34px; height: 1.5px; margin: 8px 18px 8px 0; }
+
+/* ---------- Leiste: mattes Glas mit weißen Logos ---------- */
+#ga-dock { position: absolute; border-radius: 40px; overflow: hidden; transition: opacity 260ms ease; }
+#ga-frost { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+#ga-frost canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; }
+#ga.frosted #ga-frost canvas { opacity: 1; }
+#ga-tint {
+  position: absolute; inset: 0; border-radius: inherit;
+  background: url(../img/grain.png) rgba(20, 24, 34, 0.56);   /* Körnung wie Milchglas, löst Stufen im Verlauf auf */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+#ga.frosted #ga-tint { background-color: rgba(14, 18, 28, 0.26); }
+#ga.light #ga-tint { background-color: rgba(255, 255, 255, 0.20); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+#ga.light.frosted #ga-tint { background-color: rgba(255, 255, 255, 0.16); }
+
+#ga-dhl {
+  position: absolute; left: 0; top: 0; border-radius: 30px; opacity: 0;
+  background: rgba(255, 255, 255, 0.20);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  transition: transform 260ms cubic-bezier(0.22, 0.8, 0.24, 1), opacity 200ms ease;
+}
+#ga.light #ga-dhl { background: rgba(255, 255, 255, 0.32); }
+#ga-dhl.on { opacity: 1; }
+#ga-dhl.instant { transition: none; }
+#ga-dhl.mv { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95); }
+
+#ga-items { position: absolute; inset: 0; }
+.ga-di {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center;
+  transition: transform 240ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.ga-lbox { display: flex; align-items: center; justify-content: center; opacity: 0.86; transition: transform 200ms ease, opacity 200ms ease; }
+.ga-di.f .ga-lbox { opacity: 1; transform: scale(1.08); }
+.ga-lg { display: block; }
+.ga-ico { display: block; width: 76px; height: 76px; border-radius: 20px; object-fit: cover; }
+.ga-letter { font-size: 54px; font-weight: 600; color: #fff; line-height: 1; }
+.ga-di.skel .ga-lbox { display: none; }
+.ga-di.skel::after { content: ''; width: 64px; height: 64px; border-radius: 18px; background: rgba(255, 255, 255, 0.12); }
+
+/* Anstoßen am Ende der Reihe */
+.ga-di.bump-a .ga-lbox, .ga-gt.bump-a .ga-gf { animation: gaBumpA 280ms ease both; }
+.ga-di.bump-b .ga-lbox, .ga-gt.bump-b .ga-gf { animation: gaBumpB 280ms ease both; }
+#ga.v .ga-di.bump-a .ga-lbox { animation-name: gaBumpU; }
+#ga.v .ga-di.bump-b .ga-lbox { animation-name: gaBumpD; }
+@keyframes gaBumpA { 40% { transform: translate3d(-7px, 0, 0) scale(1.08); } }
+@keyframes gaBumpB { 40% { transform: translate3d(7px, 0, 0) scale(1.08); } }
+@keyframes gaBumpU { 40% { transform: translate3d(0, -7px, 0) scale(1.08); } }
+@keyframes gaBumpD { 40% { transform: translate3d(0, 7px, 0) scale(1.08); } }
+
+/* Name der gewählten App an der Leiste */
+#ga-label { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+#ga-label span {
+  display: block; transform: translate(-50%, -100%); white-space: nowrap;
+  font-size: 22px; font-weight: 600; letter-spacing: 0.01em; color: #fff;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.55);
+}
+#ga.v #ga-label span { transform: translate(0, -50%); }
+#ga-label.on { opacity: 1; }
+
+/* Einstellungen oder Menü offen: die Startseite tritt zurück */
+#ga.modal #ga-menu, #ga.modal #ga-dock, #ga.modal #ga-label { opacity: 0.35; }
+
+/* ---------- Alle Apps ---------- */
+#ga-all { position: absolute; inset: 0; opacity: 0; transition: opacity 240ms ease; }
+#ga-all[hidden] { display: none; }
+#ga-all.in { opacity: 1; }
+#ga-all > canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; }
+#ga.frosted #ga-all > canvas { opacity: 1; }
+#ga-all-tint { position: absolute; inset: 0; background: url(../img/grain.png) rgba(10, 12, 18, 0.9); }
+#ga.frosted #ga-all-tint { background-color: rgba(8, 10, 16, 0.42); }
+#ga-all-head {
+  position: absolute; left: 128px; top: 92px;
+  font-size: 40px; font-weight: 650; letter-spacing: -0.01em; color: #fff;
+}
+#ga-grid { position: absolute; left: 0; top: 0; width: 1920px; transition: transform 300ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+#ga-grid.instant { transition: none; }
+.ga-gt { position: absolute; left: 0; top: 0; width: 248px; transition: transform 240ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+.ga-gf {
+  width: 248px; height: 152px; border-radius: 30px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  transition: transform 200ms ease, background-color 200ms ease;
+}
+.ga-gf .ga-lbox { opacity: 0.9; }
+.ga-gn {
+  margin-top: 14px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 21px; font-weight: 560; color: rgba(255, 255, 255, 0.72); transition: color 200ms ease;
+}
+.ga-gt.f .ga-gf { background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30); transform: scale(1.05); }
+.ga-gt.f .ga-lbox { opacity: 1; }
+.ga-gt.f .ga-gn { color: #fff; }
+#ga.moving .ga-gt.f .ga-gf { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95); }
+/* unter dem Raster nichts mehr zeichnen, sobald es ganz da ist */
+#ga.all #ga-dock, #ga.all #ga-menu, #ga.all #ga-label, #ga.all #ga-top { visibility: hidden; transition: visibility 0s linear 260ms; }
+
+/* Bildschirmschoner: alles aus */
+body.saver #ga { display: none; }

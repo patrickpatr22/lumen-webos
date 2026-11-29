@@ -1,4 +1,4 @@
-# Lumen 1.7 – Funktionstests mit nachgebildetem webOS-Bus (Luna, Homebrew-Exec) und WLED.
+# Lumen – Funktionstests mit nachgebildetem webOS-Bus (Luna, Homebrew-Exec) und WLED.
 import asyncio, json, re, subprocess, os, time, sys
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -655,7 +655,7 @@ async def main():
         check("Hintergrund „Polarlicht“ + Meme-Zitate", g['theme'] == 'glas' and g['bg'] == 'design' and g['layer'] == 'bgd-aurora' and g['pref'] == 'design:aurora' and g['mode'] == 'quotes' and g['quote'] and g['text'].startswith('„'), g)
         check("Auswahl landet in ui.json fürs Web-Backend", '"bg":"design:aurora"' in g['ui'], g['ui'])
         sel = await pg.evaluate("Lumen.bg.options().map(o => o[1])")
-        check("Hintergrund-Auswahl: App-Farbe + 6 Designs", sel == ['App-Farbe', 'Polarlicht', 'Tiefsee', 'Abendrot', 'Nebel', 'Graphit', 'Mitternacht'], sel)
+        check("Hintergrund-Auswahl: App-Farbe + 6 Designs + 3 eingebaute Bilder", sel == ['App-Farbe', 'Polarlicht', 'Tiefsee', 'Abendrot', 'Nebel', 'Graphit', 'Mitternacht', 'Bild: Gipfel', 'Bild: Abendsonne', 'Bild: Sternennacht'], sel)
         img = await pg.evaluate("getComputedStyle(document.getElementById('bg-image')).backgroundImage")
         amb = await pg.evaluate("[...document.querySelectorAll('.amb')].map(n => getComputedStyle(n).visibility).join()")
         check("Design ist sichtbar gezeichnet (Verlauf), App-Licht aus", 'gradient' in img and amb and set(amb.split(',')) == {'hidden'}, [img[:80], amb])
@@ -740,7 +740,7 @@ async def main():
         # ---------- 7. Web-Backend (echter Server) ----------
         tmp = '/tmp/lb15'
         subprocess.run(['rm', '-rf', tmp]); os.makedirs(tmp + '/app'); os.makedirs(tmp + '/data')
-        subprocess.run(['cp', '-r', APPDIR + '/backend', APPDIR + '/appinfo.json', tmp + '/app/'])
+        subprocess.run(['cp', '-r', APPDIR + '/backend', APPDIR + '/appinfo.json', APPDIR + '/img', tmp + '/app/'])
         srv = subprocess.Popen(['node', 'server.js', '8484', tmp + '/data'], cwd=tmp + '/app/backend', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(0.8)
         try:
@@ -788,6 +788,28 @@ async def main():
             page_html = await pg.evaluate("fetch('http://127.0.0.1:8484/').then(r => r.text())")
             check("Backend-Seite hat den Bereich Hintergrund mit Upload und Designs", 'id="bgs"' in page_html and 'id="bgup"' in page_html and page_html.count('bgd-') >= 6)
             check("Backend-Seite hat Inhalt der Kachel und Eigenschaft", 'Inhalt der Kachel' in page_html and 'Eigenschaft' in page_html)
+            # Eigene Logos (Galerie) und eingebaute Hintergründe
+            png = await pg.evaluate("""(() => { const c = document.createElement('canvas'); c.width = 60; c.height = 20; const x = c.getContext('2d');
+                x.fillStyle = '#e50914'; x.fillRect(0, 0, 60, 20);
+                return new Promise(r => c.toBlob(b => b.arrayBuffer().then(a => r(Array.from(new Uint8Array(a)))), 'image/png')); })()""")
+            lg = await pg.evaluate("""(bytes) => fetch('%s/api/logo/netflix', {method: 'PUT', body: new Uint8Array(bytes)}).then(r => r.json())""" % B, png)
+            check("Logo hochgeladen (dauerhaft + Lumens Zwischenspeicher)", lg.get('ok') and os.path.exists(tmp + '/data/logos/netflix.png') and os.path.exists(tmp + '/app/cache/logos/netflix.png'), lg)
+            lgbad = await pg.evaluate("""fetch('%s/api/logo/netflix', {method: 'PUT', body: new Uint8Array([0xFF,0xD8,0xFF,0xE0,1,2])}).then(r => r.status)""" % B)
+            lgevil = await pg.evaluate("""fetch('%s/api/logo/..%%2Fx', {method: 'PUT', body: new Uint8Array([1])}).then(r => r.status)""" % B)
+            check("Logo: nur PNG, böse ID abgelehnt", lgbad == 415 and lgevil == 400, [lgbad, lgevil])
+            stt = await pg.evaluate("fetch('%s/api/status').then(r => r.json())" % B)
+            nm = [m for m in stt['media'] if m['id'] == 'netflix']
+            check("Status meldet das Logo und die eingebauten Hintergründe", nm and nm[0].get('logo') and [w['id'] for w in stt.get('walls', [])] == ['abend', 'gipfel', 'nacht'], [nm, stt.get('walls')])
+            lt = await pg.evaluate("""fetch('%s/api/tiles/netflix', {method: 'PUT', body: JSON.stringify({logo: 'icon'})}).then(r => r.json())""" % B)
+            ltbad = await pg.evaluate("""fetch('%s/api/tiles/netflix', {method: 'PUT', body: JSON.stringify({logo: 'bunt'})}).then(r => r.status)""" % B)
+            check("Logo-Art pro App (weiß/farbig) in tiles.json", lt.get('ok') and lt['tile'].get('logo') == 'icon' and ltbad == 400, [lt, ltbad])
+            wl = await pg.evaluate("""fetch('%s/api/ui', {method: 'PUT', body: JSON.stringify({bg: 'wall:gipfel'})}).then(r => r.status)""" % B)
+            wlbad = await pg.evaluate("""fetch('%s/api/ui', {method: 'PUT', body: JSON.stringify({bg: 'wall:mond'})}).then(r => r.status)""" % B)
+            wimg = await pg.evaluate("fetch('%s/media/walls/gipfel.jpg').then(r => r.status + ' ' + r.headers.get('content-type'))" % B)
+            check("eingebauter Hintergrund wählbar und anzeigbar, unbekannter abgelehnt", wl == 200 and wlbad == 400 and wimg == '200 image/jpeg', [wl, wlbad, wimg])
+            ldel = await pg.evaluate("fetch('%s/api/logo/netflix', {method: 'DELETE'}).then(r => r.json())" % B)
+            check("Logo entfernen", ldel.get('ok') and not os.path.exists(tmp + '/data/logos/netflix.png') and not os.path.exists(tmp + '/app/cache/logos/netflix.png'), ldel)
+            check("Backend-Seite hat Logo-Upload und Logo-Art", 'logoup' in page_html and 'Logo (Galerie)' in page_html and '/media/walls/' in page_html)
             check("keine Seitenfehler (7)", not errs, errs)
             await ctx.close()
         finally:
@@ -839,7 +861,7 @@ async def main():
         ctx, pg, reqs, errs = await new_page({}, {"anim": {"on": True, "build": "structured", "ambient": True, "float": True, "boot": "off"}, "wled": {"effect": "static", "ip": "10.0.0.9"}, "theme": "glas"})
         await pg.wait_for_timeout(800)
         m = await pg.evaluate("({b: Lumen.prefs.anim.build, a: Lumen.prefs.anim.ambient, f: Lumen.prefs.anim.float, e: Lumen.prefs.wled.effect, ip: Lumen.prefs.wled.ip, pv: Lumen.prefs.pv, ts: Lumen.prefs.anim.tileSpeed})")
-        check("1.4-Einstellungen: kein Neuaufbau, Spot-Effekt, Rest bleibt", m == {'b': 'none', 'a': False, 'f': False, 'e': 'spot', 'ip': '10.0.0.9', 'pv': 16, 'ts': 80}, m)
+        check("1.4-Einstellungen: kein Neuaufbau, Spot-Effekt, Rest bleibt", m == {'b': 'none', 'a': False, 'f': False, 'e': 'spot', 'ip': '10.0.0.9', 'pv': 17, 'ts': 80}, m)
         await ctx.close()
 
         # ---------- 10. Lumen Leiste: Eingänge, laufende Apps, Schließen ----------
@@ -1135,179 +1157,187 @@ async def main():
         check("keine Seitenfehler (Umschalten)", not lerrs, lerrs)
         await ctx.close()
 
-        # ---------- 12. Darstellung „Glas“ ----------
-        from PIL import Image as _Im
-        import io as _io
-        for sub, name, col in (("backgrounds", "GlasTest.jpg", (40, 70, 160)), ("shots", "netflix.jpg", (180, 40, 40))):
-            os.makedirs(os.path.join(APPDIR, "cache", sub), exist_ok=True)
-            im = _Im.new("RGB", (640, 360), col)
-            for x in range(0, 640, 40): im.paste((255, 255, 255), (x, 0, x + 6, 360))
-            im.save(os.path.join(APPDIR, "cache", sub, name), quality=90)
-        GL_LIST = "backgrounds/GlasTest.jpg 1700000000\nshots/netflix.jpg 1700000500\n@@tiles\n{}\n@@ui\n{}\nend"
-        GL_PREFS = {"anim": {"boot": "off"}, "layout": "glass", "bg": "image:GlasTest.jpg", "bgStamp": 1}
-        gst = lambda pg: pg.evaluate("""({cls: document.body.className, row: Lumen.S.focus.row, col: Lumen.S.focus.col,
-            title: document.querySelector('#gl .gl-title').textContent, meta: document.querySelector('#gl .gl-meta').textContent,
-            stage: Lumen.gfx.stageKey(), page: document.getElementById('gl-page').style.transform,
-            ftile: [...document.querySelectorAll('#gl-tiles .gt')].findIndex(n => n.classList.contains('f')),
-            fchip: [...document.querySelectorAll('#gl-bar .gb')].findIndex(n => n.classList.contains('f'))})""")
-        ctx, pg, reqs, errs = await new_page({}, GL_PREFS, listing=json.dumps(GL_LIST))
-        await pg.wait_for_timeout(2000)
-        g = await pg.evaluate("""({cls: document.body.className, gl: !document.getElementById('gl').hidden, rows: getComputedStyle(document.getElementById('rows')).display,
-            ok: Lumen.glass.glOk(), stage: Lumen.gfx.stageKey(), tiles: document.querySelectorAll('#gl-tiles .gt').length,
-            chips: document.querySelectorAll('#gl-bar .gb').length, greet: document.getElementById('greet').parentNode.id,
-            time: document.getElementById('time').parentNode.id, title: document.querySelector('#gl .gl-title').textContent,
-            date: document.getElementById('date').textContent})""")
-        check("Glas: eigener Aufbau statt der klassischen Reihen (7 Apps, Leiste)", 'layout-glass' in g['cls'] and g['gl'] and g['rows'] == 'none' and g['tiles'] == 7 and g['chips'] >= 4, g)
-        check("Glas: WebGL läuft, Bühne = eigenes Bild aus dem Web-Backend", g['ok'] and 'gl-nogl' not in g['cls'] and 'cache/backgrounds/GlasTest.jpg' in g['stage'], g)
-        check("Glas: Begrüßung und Uhr in der Kopfzeile (kurzes Datum), Titel der ersten App", g['greet'] == 'gl-top' and g['time'] == 'gl-top' and g['title'] == 'YouTube' and re.match(r'^[A-Z][a-z]\., \d+\. ', g['date']), g)
-        shot = _Im.open(_io.BytesIO(await pg.screenshot(clip={"x": 1200, "y": 160, "width": 400, "height": 200}))).convert("RGB")
-        px = list(shot.getdata()); avg = [sum(c[i] for c in px) / len(px) for i in range(3)]
-        check("Glas: Bühne ist wirklich gezeichnet (Bildfarbe sichtbar)", avg[2] > avg[0] + 20 and avg[2] > 60, avg)
-        plate = _Im.open(_io.BytesIO(await pg.screenshot(clip={"x": 70, "y": 660, "width": 60, "height": 240}))).convert("L")
-        hist = plate.getextrema()
-        check("Glas: Dockplatte mit heller Kante (Glanzlicht)", hist[1] > 150, hist)
-        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(2200)
+        # ---------- 12. Darstellung „Galerie“ ----------
+        from PIL import Image as _Im, ImageDraw as _Dr
+        import io as _io, math as _m
+        C = os.path.join(APPDIR, "cache"); os.makedirs(os.path.join(C, "logos"), exist_ok=True)
+        def ico(name, draw):
+            im = _Im.new("RGBA", (256, 256), (0, 0, 0, 0)); draw(_Dr.Draw(im), im); im.save(os.path.join(C, name))
+        W_ = (255, 255, 255, 255)
+        # Symbol-Arten wie auf dem Fernseher (keine echten Marken): Platte + Zeichen, Abzeichen, freie Form, Foto
+        ico("youtube.leanback.v4.png", lambda d, im: (d.rectangle([0, 0, 256, 256], fill=W_), d.rounded_rectangle([52, 78, 204, 178], radius=30, fill=(255, 0, 0, 255)),
+                                                   d.polygon([(114, 104), (114, 152), (156, 128)], fill=W_)))
+        ico("netflix.png", lambda d, im: (d.rectangle([0, 0, 256, 256], fill=(0, 0, 0, 255)), d.polygon([(80, 60), (110, 60), (150, 150), (150, 60), (176, 60), (176, 196), (146, 196), (106, 106), (106, 196), (80, 196)], fill=(229, 9, 20, 255))))
+        ico("amazon.png", lambda d, im: (d.rectangle([0, 0, 256, 256], fill=(15, 42, 69, 255)), d.rectangle([60, 100, 196, 130], fill=W_), d.arc([70, 120, 186, 176], 20, 160, fill=(0, 168, 225, 255), width=8)))
+        ico("com.webos.app.mediadiscovery.png", lambda d, im: ([d.line([(0, y), (256, y)], fill=(40 + y // 8, 90, 200 - y // 6, 255)) for y in range(256)], d.polygon([(110, 96), (110, 160), (164, 128)], fill=W_)))
+        ico("spotify-beehive.png", lambda d, im: (d.rectangle([0, 0, 256, 256], fill=(18, 18, 18, 255)), d.ellipse([38, 38, 218, 218], fill=(29, 185, 84, 255)),
+                                               [d.arc([128 - r, y - 18, 128 + r, y + 40], 200, 340, fill=(18, 18, 18, 255), width=12) for y, r in [(104, 66), (134, 52), (160, 40)]]))
+        import random as _rnd
+        _rnd.seed(4)
+        ico("com.apple.appletv.png", lambda d, im: [d.rectangle([x, y, x + 16, y + 16], fill=(_rnd.randrange(256), _rnd.randrange(256), _rnd.randrange(256), 255)) for x in range(0, 256, 16) for y in range(0, 256, 16)])
+        ico("com.disney.disneyplus-prod.png", lambda d, im: d.polygon([(128 + (90 if i % 2 == 0 else 38) * _m.cos(-_m.pi / 2 + i * _m.pi / 5), 132 + (90 if i % 2 == 0 else 38) * _m.sin(-_m.pi / 2 + i * _m.pi / 5)) for i in range(10)], fill=(255, 210, 0, 255)))
+        # eigenes Logo aus dem Web-Backend: breiter roter Balken auf durchsichtigem Grund
+        lg_ = _Im.new("RGBA", (300, 100), (0, 0, 0, 0)); _Dr.Draw(lg_).rounded_rectangle([10, 20, 290, 80], radius=20, fill=(229, 9, 20, 255)); lg_.save(os.path.join(C, "logos", "netflix.png"))
+        GA_LIST = "logos/netflix.png 1700000000\n@@tiles\n{}\n@@ui\n{}\nend"
+        GA_PREFS = {"anim": {"boot": "off"}, "layout": "galerie", "bg": "wall:gipfel", "bgStamp": 1}
+        ICONS = "window.__apps.forEach(function (a) { a.icon = 'icon.png'; });"
+        gst = lambda pg: pg.evaluate("""({cls: document.body.className, row: Lumen.S.focus.row, col: Lumen.S.focus.col, all: Lumen.galerie.allOpen(),
+            fdock: [...document.querySelectorAll('#ga-items .ga-di')].findIndex(n => n.classList.contains('f')),
+            fmenu: [...document.querySelectorAll('#ga-menu .ga-mi')].findIndex(n => n.classList.contains('f')),
+            fgrid: [...document.querySelectorAll('#ga-grid .ga-gt')].findIndex(n => n.classList.contains('f')),
+            label: document.querySelector('#ga-label span').textContent, labelOn: document.getElementById('ga-label').classList.contains('on'),
+            hl: document.getElementById('ga-dhl').style.transform, hlOn: document.getElementById('ga-dhl').classList.contains('on'), item: (Lumen.home.currentItem() || {}).id})""")
+        ctx, pg, reqs, errs = await new_page({}, GA_PREFS, listing=json.dumps(GA_LIST), extra=ICONS)
+        await pg.wait_for_timeout(2600)
+        g = await pg.evaluate("""({cls: document.body.className, ga: !document.getElementById('ga').hidden, rows: getComputedStyle(document.getElementById('rows')).display,
+            dock: document.querySelectorAll('#ga-items .ga-di').length, menu: document.querySelectorAll('#ga-menu .ga-mi').length, sep: document.querySelectorAll('#ga-menu .ga-sep').length,
+            time: document.getElementById('time').parentNode.id, date: getComputedStyle(document.getElementById('date')).display,
+            bg: document.getElementById('bg-image').style.backgroundImage, frosted: document.getElementById('ga').classList.contains('frosted'),
+            gfx: typeof Lumen.gfx, glass: typeof Lumen.glass})""")
+        check("Galerie: eigener Aufbau statt der klassischen Reihen (7 Apps in der Leiste, Menü mit Trennstrich)",
+              'layout-galerie' in g['cls'] and g['ga'] and g['rows'] == 'none' and g['dock'] == 7 and g['menu'] == 8 and g['sep'] == 1, g)
+        check("Galerie: Uhr oben links (ohne Datum), Glas-Darstellung ist entfernt", g['time'] == 'ga-top' and g['date'] == 'none' and g['gfx'] == 'undefined' and g['glass'] == 'undefined', g)
+        fr = await pg.evaluate("""(() => { const c = document.querySelector('#ga-frost canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let s = 0, q = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 37) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; s += v; q += v * v; n++; }
+            const m = s / n; return {mean: m, sd: Math.sqrt(q / n - m * m)}; })()""")
+        check("Galerie: Hintergrund = eingebautes Bild, mattes Glas der Leiste daraus vorgerechnet",
+              'img/walls/gipfel.jpg' in g['bg'] and g['frosted'] and fr['sd'] > 4 and fr['mean'] > 40, [g['bg'], g['frosted'], fr])
+        lg = await pg.evaluate("""[...document.querySelectorAll('#ga-items .ga-di')].map(n => { const c = n.querySelector('canvas.ga-lg'), i = n.querySelector('img.ga-ico');
+            if (!c) return {ico: !!i};
+            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0, bad = 0;
+            for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 40) { ink++; if (d[k] < 250 || d[k + 1] < 250 || d[k + 2] < 250) bad++; }
+            return {w: c.width, h: c.height, cssW: parseFloat(c.style.width), cssH: parseFloat(c.style.height), ink: ink, bad: bad}; })""")
+        whites = [x for x in lg if 'ink' in x]
+        check("Galerie: Logos weiß aus den Symbolen (Platte, Abzeichen, freie Form), Foto-Symbol farbig",
+              len(whites) == 6 and all(x['ink'] > 200 and x['bad'] == 0 for x in whites) and lg[4].get('ico'), lg)
+        check("Galerie: eigenes Logo aus dem Web-Backend geht vor (breit statt „N“)", lg[1].get('w', 0) > 2.2 * lg[1].get('h', 1), lg[1])
+        check("Galerie: Logos gleich gewichtet – keins höher als 70 px, keins breiter als 124 px",
+              all(x['cssH'] <= 70.5 and x['cssW'] <= 124.5 for x in whites), [(x['cssW'], x['cssH']) for x in whites])
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(500)
         s1 = await gst(pg)
-        check("Glas: rechts → Netflix gewählt, Bühne = letzter Bildschirm, „Zuletzt geöffnet“", s1['col'] == 1 and s1['ftile'] == 1 and s1['title'] == 'Netflix' and 'cache/shots/netflix.jpg' in s1['stage'] and 'Zuletzt geöffnet' in s1['meta'], s1)
-        await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(700)
+        check("Galerie: rechts → helle Fläche gleitet zur 2. App, Name darüber", s1['col'] == 1 and s1['fdock'] == 1 and s1['hlOn'] and 'translate3d(213px' in s1['hl'] and s1['label'] == 'Netflix' and s1['labelOn'], s1)
+        await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(500)
         s2 = await gst(pg)
-        check("Glas: runter → Leiste, Eingang gewählt (helle Glaspille), Titel = Eingang", s2['row'] == 1 and s2['fchip'] >= 0 and s2['title'].startswith('HDMI'), s2)
-        bar = await pg.evaluate("""(() => { const its = [...document.querySelectorAll('#gl-bar .gb')], sep = document.querySelector('#gl-bar .gb-sep');
-            const r = n => { const b = n.getBoundingClientRect(); return [b.left, b.right]; };
-            const ins = its.filter(n => !n.classList.contains('act')).map(r), acts = its.filter(n => n.classList.contains('act')).map(r);
-            const sx = sep.getBoundingClientRect().left;
-            return {insL: ins[0][0], insR: ins[ins.length - 1][1], actL: acts[0][0], actR: acts[acts.length - 1][1], sep: sx, hidden: sep.hidden}; })()""")
-        check("Glas: Leiste – Eingänge linksbündig, Einstellungen rechtsbündig, Trennstrich mittig dazwischen",
-              bar['insL'] < 140 and bar['actR'] > 1780 and not bar['hidden'] and abs(bar['sep'] - (bar['insR'] + bar['actL']) / 2) < 4, bar)
-        await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(1200)
+        lab = await pg.evaluate("+getComputedStyle(document.querySelector('#ga-menu .ga-mi.f .ga-ml')).opacity")
+        check("Galerie: hoch → Menü oben rechts (erster Eingang), Name darunter, Leiste ohne Fläche", s2['row'] == 1 and s2['fmenu'] == 0 and s2['item'] == 'com.webos.app.hdmi1' and lab > 0.9 and not s2['hlOn'], [s2, lab])
+        mn = await pg.evaluate("""(() => { const its = [...document.querySelectorAll('#ga-menu .ga-mi')], sep = document.querySelector('#ga-menu .ga-sep').getBoundingClientRect();
+            const r = n => n.getBoundingClientRect(); const ins = its.filter(n => n.classList.contains('in')).map(r), acts = its.filter(n => !n.classList.contains('in')).map(r);
+            return {inR: ins[ins.length - 1].right, sepX: sep.left, actL: acts[0].left, actR: acts[acts.length - 1].right, top: acts[0].top}; })()""")
+        check("Galerie: Menü – Eingänge links vom Trennstrich, Hintergrund/Alle Apps/Einstellungen/Anpassen rechts, bündig am rechten Rand",
+              mn['inR'] <= mn['sepX'] <= mn['actL'] and abs(mn['actR'] - 1820) < 3 and mn['top'] < 120, mn)
+        for _ in range(4): await pg.keyboard.press("ArrowRight")
+        await pg.wait_for_timeout(300)
+        it = (await gst(pg))['item']
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(600)
+        se = await pg.evaluate("({mode: Lumen.S.mode, st: Lumen.ui.state(), row: (document.querySelector('.set-row.is-focused .set-label') || {}).textContent})")
+        check("Galerie: „Hintergrund“ im Menü → Anpassen › Darstellung, gleich auf der Zeile Hintergrund", it == 'bg' and se['mode'] == 'settings' and se['st']['cat'] == 'look' and se['row'] == 'Hintergrund', [it, se])
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(200)
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(700)
         s3 = await gst(pg)
-        check("Glas: runter → Raster (7. App), Seite rückt nach oben", s3['row'] == 0 and s3['col'] == 6 and 'translate3d' in s3['page'], s3)
-        away = await pg.evaluate("[...document.querySelectorAll('#gl-tiles .gt')].slice(0, 6).every(n => n.classList.contains('away')) && document.getElementById('gl-bar').classList.contains('away')")
-        check("Glas: im Raster verschwinden Dock und Leiste oben", away, away)
-        await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(300); await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(2800)
+        tiles = await pg.evaluate("document.querySelectorAll('#ga-grid .ga-gt').length")
+        check("Galerie: „Alle Apps“ → Raster mit allen Apps, Auswahl auf der ersten", s3['all'] and s3['row'] == 0 and s3['col'] == 0 and s3['fgrid'] == 0 and tiles == 7, [s3, tiles])
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(200); await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(400)
         s4 = await gst(pg)
-        check("Glas: zweimal hoch → zurück im Dock, Seite oben", s4['row'] == 0 and s4['col'] < 6 and (s4['page'] in ('', 'none') or abs(float((re.findall(r'(-?[\d.]+)px', s4['page']) or ['0', '0'])[1])) < 1), s4)
-        await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowRight")
-        await pg.wait_for_timeout(500)
+        check("Galerie: im Raster rechts und runter (letzte Reihe nur teils gefüllt)", s4['all'] and s4['col'] == 6 and s4['fgrid'] == 6, s4)
+        await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(200); await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(600)
         s5 = await gst(pg)
-        check("Glas: am Ende des Docks bleibt die Auswahl (Anstoßen statt Springen)", s5['col'] == 5, s5)
-        # Linse am Zeiger (Magic Remote): auf die Mitte der Disney+-Kachel (Symbol darunter = sichtbare Brechung)
-        lx, ly = 1103, 763
-        for i in range(8):
-            await pg.mouse.move(lx - 64 + i * 8, ly + 8 - i); await pg.wait_for_timeout(60)
-        # mit 1-px-Bewegungen wach halten, bis Übergänge fertig sind und die Linse ganz eingeblendet ist
-        # (SwiftShader schafft nur wenige Bilder pro Sekunde)
-        lop = 0
-        for k in range(28):
-            await pg.mouse.move(lx + (k % 2), ly); await pg.wait_for_timeout(250)
-            lop = await pg.evaluate("+getComputedStyle(document.getElementById('gl-lens')).opacity")
-            if k >= 6 and lop > 0.99: break
-        ln = await pg.evaluate("""({ok: Lumen.glass.lensOk(), shown: Lumen.glass.lensShown(), vis: getComputedStyle(document.getElementById('gl-lens')).visibility,
-            op: +getComputedStyle(document.getElementById('gl-lens')).opacity, bf: getComputedStyle(document.getElementById('gl-lens')).backdropFilter || '',
-            filt: !!document.getElementById('gl-lens-f'), maps: document.querySelectorAll('#gl-lens-f feDisplacementMap').length})""")
-        check("Glas: Zeiger bewegt → Linse mit SVG-Brechung (R/G/B getrennt) erscheint", ln['ok'] and ln['shown'] and ln['vis'] == 'visible' and ln['op'] > 0.99 and 'url' in ln['bf'] and ln['filt'] and ln['maps'] == 3, ln)
-        # Vorher/Nachher an derselben Stelle: nur die Brechung abschalten (Rand und Glanz der Linse bleiben)
-        await pg.mouse.move(lx, ly); await pg.wait_for_timeout(120)          # Ruhe-Uhr der Linse neu starten
-        lclip = {"x": lx - 90, "y": ly - 52, "width": 180, "height": 104}
-        on = _Im.open(_io.BytesIO(await pg.screenshot(clip=lclip))).convert("RGB")
-        await pg.evaluate("(n => { n.style.backdropFilter = 'none'; n.style.webkitBackdropFilter = 'none'; })(document.getElementById('gl-lens'))")
-        off = _Im.open(_io.BytesIO(await pg.screenshot(clip=lclip))).convert("RGB")
-        still = await pg.evaluate("Lumen.glass.lensShown()")
-        await pg.evaluate("(n => { n.style.backdropFilter = ''; n.style.webkitBackdropFilter = ''; })(document.getElementById('gl-lens'))")
-        dif = sum(abs(a - b) for pa, pb in zip(on.getdata(), off.getdata()) for a, b in zip(pa, pb)) / (lclip["width"] * lclip["height"] * 3)
-        print("     (Linse: mittlerer Unterschied durch Brechung %.2f)" % dif)
-        check("Glas: Linse bricht das Bild darunter sichtbar (Vergrößerung und Randbrechung)", still and dif > 5, [round(dif, 2), still])
-        # webOS blendet den Zeiger bei Pfeiltasten aus; Chrome lässt ihn stehen (und meldet Hover auf allem,
-        # was darunter neu erscheint) – deshalb in eine leere Ecke damit, bevor Tasten gedrückt werden
-        await pg.mouse.move(1915, 6); await pg.wait_for_timeout(150)
-        await pg.keyboard.press("ArrowLeft")
-        gone = None
-        for _ in range(40):
-            await pg.wait_for_timeout(100)
-            gone = await pg.evaluate("[Lumen.glass.lensShown(), +getComputedStyle(document.getElementById('gl-lens')).opacity, getComputedStyle(document.getElementById('gl-lens')).visibility]")
-            if not gone[0] and gone[2] == 'hidden': break
-        check("Glas: Pfeiltaste → Linse verschwindet (ganz, nicht nur durchsichtig)", not gone[0] and gone[1] < 0.05 and gone[2] == 'hidden', gone)
-        await pg.evaluate("document.dispatchEvent(new CustomEvent('cursorStateChange', {detail: {visibility: false}}))")
-        for _ in range(6): await pg.keyboard.press("ArrowRight")
-        await pg.wait_for_timeout(500)
-        # OK → App starten
+        hid = await pg.evaluate("document.getElementById('ga-all').hidden")
+        check("Galerie: aus der obersten Reihe hoch → Raster zu, zurück in der Leiste", not s5['all'] and s5['row'] == 0 and s5['col'] == 0 and s5['fdock'] == 0 and hid, [s5, hid])
+        await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(500)
+        down = (await gst(pg))['all']
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(600)
+        s6 = await gst(pg)
+        check("Galerie: runter in der Leiste öffnet Alle Apps, Zurück schließt es", down and not s6['all'] and s6['row'] == 0 and await pg.evaluate("Lumen.S.mode") == 'home', [down, s6])
         n0 = len(await pg.evaluate("window.__calls"))
         await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
         calls = (await pg.evaluate("window.__calls"))[n0:]
-        check("Glas: OK startet die gewählte App", any('applicationManager/launch' in c and 'spotify-beehive' in c for c in calls), calls[-3:])
+        check("Galerie: OK startet die gewählte App", any('applicationManager/launch' in c and 'youtube.leanback.v4' in c for c in calls), calls[-3:])
+        await pg.keyboard.press("ArrowUp"); await pg.wait_for_timeout(200)
+        await pg.evaluate("Lumen.S.focus = {row: 1, col: 0}; Lumen.home.applyFocus(true)")
+        n0 = len(await pg.evaluate("window.__calls"))
+        await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+        calls = (await pg.evaluate("window.__calls"))[n0:]
+        check("Galerie: OK auf einem Eingang schaltet um", any('applicationManager/launch' in c and 'com.webos.app.hdmi1' in c for c in calls), calls[-3:])
         # Verschieben über das Menü (OK lange drücken)
-        await pg.keyboard.press("ArrowLeft"); await pg.wait_for_timeout(200)
-        await pg.wait_for_timeout(1200)
+        await pg.evaluate("Lumen.S.focus = {row: 0, col: 4}; Lumen.home.applyFocus(true)")
+        await pg.wait_for_timeout(300)
         await pg.keyboard.down("Enter"); await pg.wait_for_timeout(1300); await pg.keyboard.up("Enter"); await pg.wait_for_timeout(400)
         labels = await pg.evaluate("[...document.querySelectorAll('#sheet .sheet-btn')].map(n => n.textContent)")
-        sheet_glass = await pg.evaluate("document.body.classList.contains('gl-modal-sheet')")
-        check("Glas: Menü mit „Verschieben“ und „Bild auf der Bühne“, auf Glas", any(l.startswith('Verschieben') for l in labels) and any('Bild auf der Bühne' in l for l in labels) and sheet_glass, [labels, sheet_glass])
+        check("Galerie: Menü der App mit „Verschieben“ und „Logo“ (statt Inhalt der Karte)",
+              any(l.startswith('Verschieben') for l in labels) and any(l.startswith('Logo') for l in labels) and not any('Inhalt der Karte' in l for l in labels), labels)
         await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
         before = await pg.evaluate("Lumen.S.rows[0].items.map(a => a.id)")
         mv = await pg.evaluate("Lumen.home.moving()")
         await pg.keyboard.press("ArrowLeft"); await pg.wait_for_timeout(500)
         after = await pg.evaluate("Lumen.S.rows[0].items.map(a => a.id)")
-        wig = await pg.evaluate("document.querySelectorAll('#gl-tiles .gt.mv').length")
-        check("Glas: Verschieben – Kachel wackelt, Pfeil links tauscht sie nach vorne, Reihenfolge gespeichert",
-              mv == before[4] and after.index(mv) == 3 and wig == 1 and JSON_ORDER_OK(await pg.evaluate("Lumen.prefs.order"), after), [mv, before, after, wig])
+        mark = await pg.evaluate("document.getElementById('ga-dhl').classList.contains('mv') && document.getElementById('ga').classList.contains('moving')")
+        check("Galerie: Verschieben – Pfeil links tauscht die App nach vorne, Reihenfolge gespeichert, Fläche markiert",
+              mv == before[4] and after.index(mv) == 3 and mark and JSON_ORDER_OK(await pg.evaluate("Lumen.prefs.order"), after), [mv, before, after, mark])
         n1 = len(await pg.evaluate("window.__calls"))
         await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
         calls = (await pg.evaluate("window.__calls"))[n1:]
-        ended = await pg.evaluate("Lumen.home.moving() === null && !document.querySelector('#gl-tiles .gt.mv')")
-        check("Glas: OK legt ab (startet nichts)", ended and not any('applicationManager/launch' in c for c in calls), [ended, calls[-2:]])
-        # Einstellungen auf Glas, Umschalten auf klassisch und zurück
-        await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(500)
-        txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note')].map(n => n.textContent.trim()).join(' | ')")
-        check("Glas: Einstellungen auf Glasplatte, Darstellung/Bühne/Glas wählbar", await pg.evaluate("document.body.classList.contains('gl-modal-settings')") and 'Glas – neuer Aufbau' in txt and 'Bühne' in txt and 'Ausgewogen' in txt, txt[:300])
-        await pg.evaluate("Lumen.layout.set('classic')"); await pg.wait_for_timeout(600)
-        c1 = await pg.evaluate("""({cls: document.body.className, rows: getComputedStyle(document.getElementById('rows')).display, gl: document.getElementById('gl').hidden,
-            tiles: document.querySelectorAll('#row-apps .tile').length, greet: document.getElementById('greet').parentNode.id, time: document.getElementById('time').parentNode.id,
-            date: document.getElementById('date').textContent})""")
-        check("Umschalten auf klassisch: Reihen wieder da, Kopfzeile zurück, langes Datum", 'layout-glass' not in c1['cls'] and 'gl-modal' not in c1['cls'] and c1['rows'] != 'none' and c1['gl'] and c1['tiles'] == 7 and c1['greet'] == 'top' and c1['time'] == 'top' and ',' in c1['date'] and len(c1['date']) > 14, c1)
-        await pg.evaluate("Lumen.layout.set('glass')"); await pg.wait_for_timeout(800)
-        c2 = await pg.evaluate("({cls: document.body.className, tiles: document.querySelectorAll('#gl-tiles .gt').length, modal: document.body.classList.contains('gl-modal-settings')})")
-        check("… und zurück auf Glas (bei offenen Einstellungen gleich mit Glasplatte)", 'layout-glass' in c2['cls'] and c2['tiles'] == 7 and c2['modal'], c2)
-        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(500)
-        check("Einstellungen zu: Startseite wieder da", not await pg.evaluate("document.body.classList.contains('gl-modal')") and await pg.evaluate("Lumen.S.mode") == 'home')
-        # Kontextverlust (webOS gibt die Grafik frei) und Wiederherstellen
-        await pg.evaluate("window.__lc = document.getElementById('gl-cv').getContext('webgl').getExtension('WEBGL_lose_context'); window.__lc.loseContext()")
+        ended = await pg.evaluate("Lumen.home.moving() === null && !document.getElementById('ga').classList.contains('moving')")
+        check("Galerie: OK legt ab (startet nichts)", ended and not any('applicationManager/launch' in c for c in calls), [ended, calls[-2:]])
+        # Logo pro App: farbiges Symbol statt weiß
+        await pg.evaluate("Lumen.preview.setTile('com.apple.appletv', {logo: 'icon'}); Lumen.preview.setTile('amazon', {logo: 'icon'}); Lumen.home.refreshInfo()")
         await pg.wait_for_timeout(500)
-        lost = await pg.evaluate("({nogl: document.body.classList.contains('gl-nogl'), fb: getComputedStyle(document.getElementById('gl-fb')).display, img: [...document.querySelectorAll('#gl-fb > div')].some(d => d.classList.contains('on') && /url/.test(d.style.backgroundImage))})")
-        check("Glas: Grafik verloren → Ersatzbild ohne Lücke", lost['nogl'] and lost['fb'] == 'block' and lost['img'], lost)
-        await pg.evaluate("window.__lc.restoreContext()"); await pg.wait_for_timeout(1500)
-        back = await pg.evaluate("({nogl: document.body.classList.contains('gl-nogl'), ok: Lumen.glass.glOk(), stage: Lumen.gfx.stageKey()})")
-        check("Glas: Grafik zurück → WebGL zeichnet wieder mit derselben Bühne", not back['nogl'] and back['ok'] and back['stage'], back)
-        # Rückkehr aus einer App
+        ic = await pg.evaluate("(() => { const i = Lumen.S.rows[0].items.findIndex(a => a.id === 'amazon'); return !!document.querySelectorAll('#ga-items .ga-di')[i].querySelector('img.ga-ico'); })()")
+        check("Galerie: Logo pro App umstellbar (App-Symbol in Farbe)", ic, ic)
+        # Einstellungen
+        await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(500)
+        txt = await pg.evaluate("[...document.querySelectorAll('.set-row, .set-note, .set-head')].map(n => n.textContent.trim()).join(' | ')")
+        check("Galerie: Einstellungen – Darstellung, Leiste, Glas, Logos; eingebaute Bilder; keine Begrüßung",
+              'Galerie – Bild mit Leiste' in txt and 'Leiste' in txt and 'Glas der Leiste' in txt and 'Logos' in txt and 'Bild: Gipfel' in txt and 'Begrüßung' not in txt, txt[:400])
+        await pg.evaluate("Lumen.ui.closeSettings()"); await pg.wait_for_timeout(300)
+        # Leiste links
+        await pg.evaluate("Lumen.prefs.galerie.dock = 'left'; Lumen.home.relayout(); Lumen.S.focus = {row: 0, col: 0}; Lumen.home.applyFocus(true)")
+        await pg.wait_for_timeout(500)
+        v = await pg.evaluate("""(() => { const d = document.getElementById('ga-dock').getBoundingClientRect(), m = document.getElementById('ga-menu').getBoundingClientRect();
+            return {v: document.getElementById('ga').classList.contains('v'), w: d.width, h: d.height, left: d.left, n: document.querySelectorAll('#ga-items .ga-di').length, mBottom: m.bottom, mRight: m.right,
+                    time: document.getElementById('time').getBoundingClientRect().left}; })()""")
+        await pg.keyboard.press("ArrowDown"); await pg.wait_for_timeout(300)
+        vd = await gst(pg)
+        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(300)
+        vr = await gst(pg)
+        check("Galerie: Leiste links – senkrecht (höchstens 7 Apps), runter = nächste App, rechts = Menü unten rechts, Uhr rechts",
+              v['v'] and v['h'] > v['w'] and v['left'] < 100 and v['n'] == 7 and v['mBottom'] > 950 and v['mRight'] > 1800 and v['time'] > 1500 and vd['col'] == 1 and vr['row'] == 1, [v, vd['col'], vr['row']])
+        await pg.evaluate("Lumen.prefs.galerie.dock = 'bottom'; Lumen.prefs.galerie.tint = 'light'; Lumen.home.relayout()"); await pg.wait_for_timeout(300)
+        check("Galerie: helles Glas wählbar", await pg.evaluate("document.getElementById('ga').classList.contains('light') && !document.getElementById('ga').classList.contains('v')"))
+        # sparsam: kein backdrop-filter, keine laufenden Animationen im Ruhezustand
+        await pg.wait_for_timeout(1500)
+        perf = await pg.evaluate("""({bf: [...document.querySelectorAll('#ga, #ga *')].filter(n => { const b = getComputedStyle(n).backdropFilter; return b && b !== 'none'; }).length,
+            run: document.getAnimations().filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty)})""")
+        check("Galerie: sparsam – kein backdrop-filter, im Ruhezustand keine laufende Animation", perf['bf'] == 0 and not perf['run'], perf)
+        # App-Farbe/Design: kein Bild → kein mattes Bild, ruhige Tönung
+        await pg.evaluate("Lumen.bg.set('design:aurora')"); await pg.wait_for_timeout(500)
+        check("Galerie: Hintergrund ohne Bild (Design) → Leiste nur getönt", not await pg.evaluate("document.getElementById('ga').classList.contains('frosted')"))
+        # Umschalten auf klassisch und zurück
+        await pg.evaluate("Lumen.layout.set('classic')"); await pg.wait_for_timeout(600)
+        c1 = await pg.evaluate("""({cls: document.body.className, rows: getComputedStyle(document.getElementById('rows')).display, ga: document.getElementById('ga').hidden,
+            tiles: document.querySelectorAll('#row-apps .tile').length, time: document.getElementById('time').parentNode.id, date: getComputedStyle(document.getElementById('date')).display})""")
+        check("Umschalten auf klassisch: Reihen wieder da, Uhr mit Datum zurück in der Kopfzeile", 'layout-galerie' not in c1['cls'] and c1['rows'] != 'none' and c1['ga'] and c1['tiles'] == 7 and c1['time'] == 'top' and c1['date'] != 'none', c1)
+        await pg.evaluate("Lumen.layout.set('galerie')"); await pg.wait_for_timeout(700)
+        c2 = await pg.evaluate("({cls: document.body.className, dock: document.querySelectorAll('#ga-items .ga-di').length, time: document.getElementById('time').parentNode.id})")
+        check("… und zurück auf Galerie", 'layout-galerie' in c2['cls'] and c2['dock'] == 7 and c2['time'] == 'ga-top', c2)
         await pg.evaluate("window.__setHidden(true)"); await pg.wait_for_timeout(300)
         await pg.evaluate("window.__setHidden(false)"); await pg.wait_for_timeout(600)
-        check("keine Seitenfehler (Glas)", not errs, errs)
+        check("keine Seitenfehler (Galerie)", not errs, errs)
         await ctx.close()
 
-        # ohne WebGL: alles bedienbar, Glas als ruhige Fläche
-        NOGL = "HTMLCanvasElement.prototype.getContext = (function (o) { return function (t, a) { if (/webgl/.test(t)) return null; return o.call(this, t, a); }; })(HTMLCanvasElement.prototype.getContext);"
-        ctx, pg, reqs, errs = await new_page({}, GL_PREFS, listing=json.dumps(GL_LIST), extra=NOGL)
-        await pg.wait_for_timeout(1600)
-        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(700)
-        n = await pg.evaluate("""({cls: document.body.className, ok: Lumen.glass.glOk(), fb: [...document.querySelectorAll('#gl-fb > div.on')].map(d => d.style.backgroundImage).join(),
-            plate: getComputedStyle(document.getElementById('gl-plate')).display, title: document.querySelector('#gl .gl-title').textContent})""")
-        check("ohne WebGL: Ersatz-Bühne (letzter Bildschirm) und Glasflächen per CSS", 'gl-nogl' in n['cls'] and not n['ok'] and 'netflix.jpg' in n['fb'] and n['plate'] == 'block' and n['title'] == 'Netflix', n)
-        await pg.evaluate("Lumen.ui.openSettings('look')"); await pg.wait_for_timeout(400)
-        note = await pg.evaluate("[...document.querySelectorAll('.set-note')].map(n => n.textContent).join(' ')")
-        check("ohne WebGL: Hinweis in den Einstellungen", 'kein WebGL' in note, note[:200])
-        check("keine Seitenfehler (Glas ohne WebGL)", not errs, errs)
+        # Wechsel auf Galerie mit „App-Farbe“ → eingebautes Bild; alte Einstellung „Glas“ wird zu „Galerie“
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}, "bg": "accent"})
+        await pg.wait_for_timeout(1200)
+        await pg.evaluate("Lumen.layout.set('galerie')"); await pg.wait_for_timeout(700)
+        w1 = await pg.evaluate("({bg: Lumen.prefs.bg, img: document.getElementById('bg-image').style.backgroundImage})")
+        check("Galerie gewählt bei Hintergrund „App-Farbe“ → eingebautes Bild „Gipfel“", w1['bg'] == 'wall:gipfel' and 'gipfel.jpg' in w1['img'], w1)
         await ctx.close()
-
-        # Hintergrund „App-Farbe“ und Designs auf der Bühne (Leinwand statt Bild)
-        ctx, pg, reqs, errs = await new_page({}, dict(GL_PREFS, bg="accent"), listing=json.dumps(GL_LIST))
+        ctx, pg, reqs, errs = await new_page({}, {"anim": {"boot": "off"}, "layout": "glass", "glass": {"stage": "app", "look": "clear"}, "bg": "accent", "pv": 16},
+                                             local={"lumen.glscale": "0.834"})
         await pg.wait_for_timeout(1500)
-        k1 = await pg.evaluate("Lumen.gfx.stageKey()")
-        await pg.evaluate("Lumen.bg.set('design:aurora')"); await pg.wait_for_timeout(800)
-        k2 = await pg.evaluate("Lumen.gfx.stageKey()")
-        await pg.evaluate("Lumen.prefs.glass.stage = 'wall'; Lumen.home.refreshInfo()")
-        await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(800)
-        k3 = await pg.evaluate("Lumen.gfx.stageKey()")
-        check("Glas: App-Farbe → Licht in der Farbe der App, Design → Verlauf, „Immer der Hintergrund“ ignoriert Bildschirmfotos", k1.startswith('accent:') and k2 == 'design:aurora' and k3 == 'design:aurora', [k1, k2, k3])
-        check("keine Seitenfehler (Glas-Hintergründe)", not errs, errs)
+        mg = await pg.evaluate("({layout: Lumen.prefs.layout, glass: Lumen.prefs.glass, bg: Lumen.prefs.bg, cls: document.body.className, scale: localStorage.getItem('lumen.glscale')})")
+        check("Einstellung „Glas“ von 1.11 wird zu „Galerie“ (mit Bild, alte Glas-Werte weg)", mg['layout'] == 'galerie' and mg['glass'] is None and mg['bg'] == 'wall:gipfel' and 'layout-galerie' in mg['cls'] and mg['scale'] is None, mg)
+        check("keine Seitenfehler (Umstellung)", not errs, errs)
         await ctx.close()
         await b.close()
     print("\n%d Fehler" % len(fails))

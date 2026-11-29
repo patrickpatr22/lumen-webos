@@ -1,5 +1,38 @@
 # Änderungen
 
+## 2026-11-29 – Lumen 1.12.0: Darstellung „Galerie“ statt „Glas“
+
+Rückmeldung: Das Glas ruckelt auf dem Fernseher und braucht zu viel Leistung. Gewünscht: ein ruhiger,
+aufgeräumter Aufbau – Bild bildschirmfüllend, weiße Logos, eine matte, leicht durchsichtige Leiste.
+
+- **„Glas“ entfernt** (WebGL-Renderer, Linse am Zeiger, Leistungswächter). Wer Glas eingestellt hatte,
+  landet automatisch in der Galerie.
+- **Neue Darstellung „Galerie“:** dein Hintergrund bildschirmfüllend und scharf, oben links die Uhr,
+  oben rechts ein schlankes Menü aus Linien-Symbolen – Eingänge, Trennstrich, Hintergrund, Alle Apps,
+  Einstellungen (TV), Anpassen (Lumen). Das gewählte Symbol bekommt einen hellen Kreis und darunter
+  seinen Namen.
+- **Leiste:** bis zu acht Apps als weiße Logos auf mattem Glas, unten mittig – oder senkrecht links
+  (dann bis zu sieben, Uhr rechts, Menü als Liste unten rechts). Die Auswahl ist eine helle Fläche,
+  die von Logo zu Logo gleitet; darüber steht der Name der App. Glas dunkel getönt oder hell.
+- **Mattes Glas ohne Leistungskosten:** der Hintergrund wird einmal pro Bild klein weichgezeichnet
+  (480 × 270) und vom Grafikchip nur noch gestreckt; feine Körnung wie Milchglas. Kein WebGL, kein
+  `backdrop-filter`, keine Dauer-Animationen – bewegt werden nur `transform` und `opacity`.
+- **Weiße Logos:** entstehen automatisch aus den App-Symbolen (Plattenfarbe wird herausgerechnet,
+  Löcher bleiben Löcher, Abzeichen werden ausgestanzt; Foto-Symbole bleiben farbig). Eigene Logos lädt
+  man im Web-Backend hoch (Apps → Logo, wird vorab zugeschnitten) – sie erscheinen ebenfalls weiß.
+  Pro App oder für alle umstellbar auf das farbige App-Symbol.
+- **Alle Apps:** Raster mit allen Apps auf mattem Glas (Menü „Alle Apps“ oder Pfeil runter in der
+  Leiste). Verschieben geht in der Leiste und im Raster (OK lange drücken → Verschieben).
+- **Drei eingebaute Hintergründe** (Gipfel, Abendsonne, Sternennacht), selbst gerendert mit
+  `scripts/walls.py`; auch in der klassischen Ansicht und im Web-Backend wählbar. Wer die Galerie mit
+  „App-Farbe“ wählt, bekommt gleich „Gipfel“.
+- Menü „Hintergrund“ springt direkt zur Zeile Hintergrund in Anpassen › Darstellung.
+- Web-Backend: Datei-Felder sauber getrennt (bisher hängte jedes Neuzeichnen dem Hintergrund-Upload
+  einen weiteren Handler an).
+- Tests: Galerie (Aufbau, Logos weiß, eigenes Logo, Navigation, Menü-Ausrichtung, Alle Apps,
+  Verschieben, Leiste links, Sparsamkeit, Umstellung von Glas), Backend (Logos, eingebaute
+  Hintergründe) – 277 Prüfungen.
+
 ## 2026-11-21 – Lumen 1.11.0: Glas überarbeitet
 
 Rückmeldung zu 1.10: zu wenig „Liquid Glass“, die Wölbung um die gewählte App im Dock wirkt wie eine

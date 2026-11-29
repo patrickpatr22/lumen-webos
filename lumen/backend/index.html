@@ -47,6 +47,12 @@
   .bg.on { box-shadow: 0 0 0 3px #8ab4ff; }
   .bg.on .cap::after { content: 'aktiv'; color: #8ab4ff; font-size: 12px; }
   .bg button.del { padding: 4px 10px; font-size: 12px; }
+  .logo { display: flex; align-items: center; gap: 12px; padding: 6px 14px; }
+  .logo .pv { flex: 0 0 96px; height: 54px; border-radius: 12px; display: grid; place-items: center; overflow: hidden;
+    background: linear-gradient(160deg, #3b5f9a, #1b2740); box-shadow: inset 0 0 0 1px var(--line); }
+  .logo .pv img { max-width: 76px; max-height: 40px; object-fit: contain; filter: brightness(0) invert(1); }
+  .logo .pv span { font-size: 12px; color: var(--t2); text-align: center; line-height: 1.2; }
+  .logo .btns { padding: 0; }
   .bg.accent .sw { background: radial-gradient(60% 80% at 30% 30%, #e62117aa, transparent 70%), radial-gradient(60% 80% at 75% 70%, #1db954aa, transparent 70%), #0d0f16; }
   .bg .sw.bgd-aurora { background: radial-gradient(60% 55% at 16% 8%, rgba(40, 220, 170, 0.62), rgba(40, 220, 170, 0) 70%), radial-gradient(55% 60% at 84% 18%, rgba(130, 90, 255, 0.58), rgba(130, 90, 255, 0) 70%), radial-gradient(70% 45% at 50% 0%, rgba(80, 200, 255, 0.22), rgba(80, 200, 255, 0) 70%), linear-gradient(180deg, #0a1a24, #05070d); }
   .bg .sw.bgd-deepsea { background: radial-gradient(90% 60% at 50% -10%, rgba(110, 210, 255, 0.5), rgba(110, 210, 255, 0) 70%), radial-gradient(50% 60% at 10% 60%, rgba(0, 160, 170, 0.3), rgba(0, 160, 170, 0) 70%), linear-gradient(180deg, #0d3a55 0%, #072238 45%, #030b14 100%); }
@@ -83,6 +89,8 @@
   <div class="grid" id="apps"></div>
   <p class="note">„Inhalt der Kachel“ legt fest, was die große Karte in Lumen zeigt. „Automatisch“ nimmt ein eigenes Bild, sonst den letzten Bildschirm, sonst das App-Symbol.
     „Eigenschaft“ erscheint unter dem App-Namen (leer = automatisch). Eigene Bilder: 16:9, JPEG oder PNG, max. 6 MB. Lumen übernimmt Änderungen nach wenigen Sekunden.</p>
+  <p class="note">„Logo“ gilt für die Darstellung „Galerie“: Lumen macht aus dem App-Symbol automatisch ein weißes Logo. Schöner wird es mit einem eigenen Logo –
+    am besten ein PNG mit durchsichtigem Hintergrund (Farbe egal, Lumen zeigt es weiß). Es wird vor dem Hochladen auf das Logo zugeschnitten.</p>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -97,6 +105,7 @@
   }
 
   var CONTENT = [['auto', 'Automatisch'], ['custom', 'Eigenes Bild'], ['shot', 'Letzter Bildschirm'], ['logo', 'App-Symbol']];
+  var LOGO = [['auto', 'Weiß (automatisch)'], ['icon', 'App-Symbol in Farbe']];
   var state = { media: {}, tiles: {} };
 
   function render(s) {
@@ -105,17 +114,28 @@
       stat('Fernseher an seit', fmt(s.tvUptime || 0)) + stat('Node.js', esc(s.node));
     var media = state.media = {}; (s.media || []).forEach(function (m) { media[m.id] = m; });
     state.tiles = s.tiles || {};
-    renderBgs(s.backgrounds || [], (s.ui && s.ui.bg) || 'accent');
+    renderBgs(s.backgrounds || [], (s.ui && s.ui.bg) || 'accent', s.walls || []);
     var apps = (s.apps || []).slice();
     Object.keys(media).forEach(function (id) { if (!apps.some(function (a) { return a.id === id; })) apps.push({ id: id, title: id }); });
     $('#apps').innerHTML = apps.length ? apps.map(function (a) { return card(a, media[a.id] || {}, state.tiles[a.id] || {}); }).join('') :
       '<p class="sub">Noch keine App-Liste – Lumen einmal öffnen.</p>';
-    each('input[type=file]', function (inp) {
+    each('#apps input.prevup', function (inp) {
       inp.addEventListener('change', function () { if (inp.files[0]) upload(inp.dataset.id, inp.files[0]); });
     });
-    each('button.del', function (b) { b.addEventListener('click', function () { remove(b.dataset.id); }); });
+    each('#apps input.logoup', function (inp) {
+      inp.addEventListener('change', function () { var f = inp.files[0]; inp.value = ''; if (f) uploadLogo(inp.dataset.id, f); });
+    });
+    each('#apps button.del.prev', function (b) { b.addEventListener('click', function () { remove(b.dataset.id); }); });
+    each('#apps button.del.logo', function (b) {
+      b.addEventListener('click', function () {
+        fetch('/api/logo/' + encodeURIComponent(b.dataset.id), { method: 'DELETE' }).then(function () { toast('Logo entfernt'); load(); });
+      });
+    });
     each('select.content', function (sel) {
       sel.addEventListener('change', function () { saveTile(sel.dataset.id, { content: sel.value }); });
+    });
+    each('select.logomode', function (sel) {
+      sel.addEventListener('change', function () { saveTile(sel.dataset.id, { logo: sel.value }); });
     });
     each('input.tagin', function (inp) {
       function go() { if (inp.value !== inp.dataset.was) { inp.dataset.was = inp.value; saveTile(inp.dataset.id, { tag: inp.value }); } }
@@ -146,13 +166,20 @@
     var opts = CONTENT.map(function (o) {
       return '<option value="' + o[0] + '"' + ((t.content || 'auto') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
     }).join('');
+    var lmode = LOGO.map(function (o) {
+      return '<option value="' + o[0] + '"' + ((t.logo || 'auto') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('');
+    var lpv = m.logo ? '<img alt="" src="/media/logos/' + encodeURIComponent(a.id) + '.png?t=' + m.logo.mtime + '">' : '<span>aus dem<br>App-Symbol</span>';
     return '<div class="app">' + thumb +
       '<div class="head"><span class="dot" style="background:' + esc(color) + '"></span><span class="name">' + esc(a.title) + '</span></div>' +
       '<label class="field"><span>Inhalt der Kachel</span><select class="content" data-id="' + esc(a.id) + '">' + opts + '</select></label>' +
       '<label class="field"><span>Eigenschaft</span><input class="tagin" type="text" maxlength="32" data-id="' + esc(a.id) + '" data-was="' + esc(t.tag || '') +
         '" value="' + esc(t.tag || '') + '" placeholder="' + esc(a.tag || 'automatisch') + '"></label>' +
-      '<div class="btns"><label class="btn">Eigenes Bild hochladen<input type="file" accept="image/jpeg,image/png" data-id="' + esc(a.id) + '"></label>' +
-      (m.manual ? '<button class="del" data-id="' + esc(a.id) + '">Eigenes Bild entfernen</button>' : '') + '</div></div>';
+      '<div class="btns"><label class="btn">Eigenes Bild hochladen<input class="prevup" type="file" accept="image/jpeg,image/png" data-id="' + esc(a.id) + '"></label>' +
+      (m.manual ? '<button class="del prev" data-id="' + esc(a.id) + '">Eigenes Bild entfernen</button>' : '') + '</div>' +
+      '<label class="field"><span>Logo (Galerie)</span><select class="logomode" data-id="' + esc(a.id) + '"' + (m.logo ? ' disabled' : '') + '>' + lmode + '</select></label>' +
+      '<div class="logo"><div class="pv">' + lpv + '</div><div class="btns"><label class="btn">Logo hochladen<input class="logoup" type="file" accept="image/*" data-id="' + esc(a.id) + '"></label>' +
+      (m.logo ? '<button class="del logo" data-id="' + esc(a.id) + '">Logo entfernen</button>' : '') + '</div></div></div>';
   }
   function saveTile(id, patch) {
     fetch('/api/tiles/' + encodeURIComponent(id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
@@ -161,8 +188,13 @@
       .catch(function () { toast('Speichern fehlgeschlagen'); });
   }
   var DESIGNS = [['aurora', 'Polarlicht'], ['deepsea', 'Tiefsee'], ['sunset', 'Abendrot'], ['nebula', 'Nebel'], ['graphite', 'Graphit'], ['midnight', 'Mitternacht']];
-  function renderBgs(list, active) {
+  function renderBgs(list, active, walls) {
     var html = '<div class="bg accent' + (active === 'accent' ? ' on' : '') + '" data-bg="accent"><div class="sw"></div><div class="cap"><span>App-Farbe</span></div></div>';
+    walls.forEach(function (w) {
+      var v = 'wall:' + w.id;
+      html += '<div class="bg' + (active === v ? ' on' : '') + '" data-bg="' + esc(v) + '"><div class="sw" style="background-image:url(/media/walls/' +
+        encodeURIComponent(w.id) + '.jpg)"></div><div class="cap"><span>' + esc(w.name) + '</span></div></div>';
+    });
     DESIGNS.forEach(function (d) {
       var v = 'design:' + d[0];
       html += '<div class="bg' + (active === v ? ' on' : '') + '" data-bg="' + v + '"><div class="sw bgd-' + d[0] + '"></div><div class="cap"><span>' + d[1] + '</span></div></div>';
@@ -231,6 +263,42 @@
       toast('Hochgeladen');
     }).then(load, function () { toast('Hochladen fehlgeschlagen'); load(); });
   });
+
+  // Logo im Browser vorbereiten: auf das Logo zuschneiden (durchsichtige Ränder weg), höchstens
+  // 512 px, als PNG. Klappt das nicht, geht die Datei unverändert (dann muss sie ein PNG sein).
+  function prepareLogo(file) {
+    return new Promise(function (res) {
+      var url, img = new Image();
+      try { url = URL.createObjectURL(file); } catch (e) { return res(file); }
+      img.onload = function () {
+        try {
+          var iw = img.naturalWidth, ih = img.naturalHeight, s = Math.min(1, 512 / Math.max(iw, ih));
+          var w = Math.max(1, Math.round(iw * s)), h = Math.max(1, Math.round(ih * s));
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+          var d = x.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+          for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) if (d[(yy * w + xx) * 4 + 3] > 8) {
+            if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy;
+          }
+          var out = c;
+          if (x1 >= 0 && (x0 > 0 || y0 > 0 || x1 < w - 1 || y1 < h - 1)) {
+            out = document.createElement('canvas'); out.width = x1 - x0 + 3; out.height = y1 - y0 + 3;
+            out.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 1, 1, x1 - x0 + 1, y1 - y0 + 1);
+          }
+          out.toBlob(function (b) { URL.revokeObjectURL(url); res(b && b.size ? b : file); }, 'image/png');
+        } catch (e) { URL.revokeObjectURL(url); res(file); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); res(file); };
+      img.src = url;
+    });
+  }
+  function uploadLogo(id, file) {
+    toast('Logo wird vorbereitet …');
+    prepareLogo(file).then(function (blob) {
+      return fetch('/api/logo/' + encodeURIComponent(id), { method: 'PUT', body: blob }).then(function (r) { return r.json(); });
+    }).then(function (j) { toast(j.ok ? 'Logo gespeichert – Lumen zeigt es gleich' : (j.error || 'Fehler')); load(); })
+      .catch(function () { toast('Hochladen fehlgeschlagen'); });
+  }
 
   function upload(id, file) {
     toast('Wird hochgeladen …');

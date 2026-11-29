@@ -89,7 +89,7 @@ mono installer/Lumen-Installer.exe --stage /tmp/lumen-inst-test dist/*.ipk dist/
 sh tests/tvclean/run.sh "busybox sh"
 sh tests/tvclean/run.sh dash
 
-# Lumen und Leiste im Browser (Playwright, Chrome mit SwiftShader für WebGL), mit nachgebautem Luna-Bus
+# Lumen und Leiste im Browser (Playwright, Chrome mit SwiftShader), mit nachgebautem Luna-Bus
 pip install playwright && playwright install chrome
 python3 tests/ui/lumen_test.py
 ```
@@ -109,3 +109,15 @@ LUMEN_DIR=/tmp/lb LEISTE_DIR=/tmp/leb python3 tests/ui/lumen_test.py
 
 `lumen/index.html` und `leiste/index.html` laufen auch im Desktop-Browser. Ohne Luna-Bus nutzen sie
 Beispieldaten (`LUMEN_DEMO_*`, `LEISTE_DEMO_*`). Chrome mit `--allow-file-access-from-files` starten.
+
+## Eingebaute Hintergründe
+
+`lumen/img/walls/*.jpg` sind selbst gerendert, keine fremden Fotos: `scripts/walls.py` erzeugt eine
+kachelbare Höhenkarte (spektrales Rauschen mit scharfen Graten) und rendert sie wie einen Flug darüber
+(Voxel-Space mit bildschirmgleichmäßigen Tiefenschritten, Licht und Schnee als vorab geglättete
+Farbtextur, Dunst nach Entfernung und in Tälern, doppelte Abtastung, Korn). Braucht numpy und Pillow:
+
+```sh
+python3 scripts/walls.py lumen/img/walls             # alle
+python3 scripts/walls.py /tmp/w gipfel --preview     # einer, halbe Auflösung zum Abstimmen
+```

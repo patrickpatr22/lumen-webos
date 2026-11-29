@@ -2,7 +2,7 @@
 
 Eigener Startbildschirm für gerootete LG-Fernseher mit Homebrew Channel. Er arbeitet mit dem Paket **tvclean** zusammen, das die Home- und Source-Taste auf Lumen umlegt.
 
-- Zwei Darstellungen: **Lumen** (klassisch) und **Glas** – eigener Aufbau mit bildschirmfüllender Bühne, Dock auf einer Glasplatte, Leiste für Eingänge (links) und Einstellungen (rechts), Raster aller Apps, Glas mit Lichtbrechung und Spiegelungen (WebGL) und einer Glaslinse mit Regenbogensaum am Magic-Remote-Zeiger.
+- Zwei Darstellungen: **Lumen** (klassisch) und **Galerie** – dein Bild bildschirmfüllend, Uhr oben links, schlankes Menü oben rechts (Eingänge | Hintergrund, Alle Apps, Einstellungen, Anpassen), unten eine matte, leicht durchsichtige Leiste mit weißen Logos (oder senkrecht links), Raster „Alle Apps“. Sparsam: kein WebGL, kein Weichzeichner zur Laufzeit.
 - Apps als Kacheln in einem gläsernen Dock. Die Kachelfarbe wird automatisch aus dem App-Symbol gelesen.
 - Große Vorschaukarte rechts oben als leicht gekippte Glasplatte. Sie zeigt den letzten Bildschirm der App, ein eigenes Bild, das App-Symbol oder bei HDMI das Live-Bild – pro App einstellbar.
 - Unter dem App-Namen steht eine Eigenschaft („Video“, „Musik“, „Multimedia“ …).
@@ -36,7 +36,7 @@ Links stehen die Kategorien, rechts die Optionen. Bei Auswahlfeldern öffnet OK 
 | Kategorie | Inhalt |
 |---|---|
 | Allgemein | Home-Taste (letzte Auswahl oder erste App), Source-Taste (Lumen · Eingänge, Lumen · Apps, Leiste über dem Bild), Bildschirmschoner, Version, IP des Fernsehers, Lumen neu laden |
-| Darstellung | Aufbau (Lumen klassisch oder Glas; bei Glas: Bühne und Glas-Stärke), Hintergrund (App-Farbe, 6 Lumen-Designs, eigene Bilder; Adresse zum Hochladen), Begrüßung (Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
+| Darstellung | Aufbau (Lumen klassisch oder Galerie; bei Galerie: Leiste unten/links, Glas dunkel/hell, Logos weiß/farbig), Hintergrund (App-Farbe, 6 Lumen-Designs, 3 eingebaute Bilder, eigene Bilder; Adresse zum Hochladen), Begrüßung (nur klassisch: Klassisch, Meme-Zitate, Aus), Name, Zitat-Wechsel |
 | Animationen | Hauptschalter. Tempo-Regler in Prozent für die App-Reihe und die Vorschaukarte (Links/Rechts, Standard 80 %). Einzeln wählbar: Start-Animation (wann und wie lang, mit gemessener Startzeit), Rückkehr mit Home, Vorschau-Wechsel (Einfliegen & Drehen, Aufsteigen, Kippen, Überblenden), Kachel-Auswahl, Zitat-Wechsel, Dauer-Effekte. Mit Vorschau zum Ausprobieren |
 | Vorschau | Inhalt der Karte, automatische Aufnahme, Live-Bild für HDMI, alle Bilder löschen |
 | Apps | ausgeblendete Apps zurückholen, Reihenfolge zurücksetzen, App-Liste neu laden |
@@ -122,9 +122,9 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/core.js` | Einstellungen, Zustand, Farben, Symbole, Logo |
 | `js/data.js` | App-Liste, Symbole, Eingänge, Zwischenspeicher |
 | `js/home.js` | Startseite (klassisch): Reihen, Fokus, Karte, Magic-Remote-Effekt |
-| `js/glass.js` | Darstellung „Glas“: Aufbau, Leiste, Navigation, Federn, Verschieben, Linse am Zeiger (SVG-Filter); Umschalten (`L.layout`) |
-| `js/glassfx.js` | Glas-Renderer (WebGL): Bühne, Lichtbrechung, Spiegelungen, Zeigerlicht mit Regenbogenkante, weiches Verschmelzen |
-| `js/glassbg.js` | Lumen-Designs und App-Farbe als Leinwand für die Bühne |
+| `js/galerie.js` | Darstellung „Galerie“: Leiste, Menü, Alle Apps, mattes Glas (einmal vorgerechnet), Navigation, Verschieben; Umschalten (`L.layout`) |
+| `js/logos.js` | weiße Logos: aus dem App-Symbol (Plattenfarbe heraus, Otsu-Schwelle) oder eigenes Logo aus dem Web-Backend |
+| `img/walls/*.jpg` | eingebaute Hintergründe (erzeugt mit `scripts/walls.py`) |
 | `js/preview.js` | Vorschaubilder und HDMI-Live-Bild |
 | `js/greet.js`, `js/quotes.js` | Begrüßung und Zitat-Sammlung (eigene Zitate einfach ergänzen) |
 | `js/anim.js` | Start-Animation, Aufbau, Neustart-/Standby-Erkennung |
@@ -135,7 +135,7 @@ Ist Lumen schon sichtbar, springt nur die Auswahl. Kommt Lumen aus dem Hintergru
 | `js/bar.js` | Schalter für die Lumen Leiste (Source über dem Bild) |
 | `js/backend.js`, `backend/` | Web-Backend |
 | `js/main.js` | Start, Tasten, Sichtbarkeit, Bildschirmschoner |
-| `css/*.css` | `base`, `home`, `motion`, `settings`, `glass`, `boot` |
+| `css/*.css` | `base`, `home`, `motion`, `settings`, `galerie`, `boot` |
 
 Alle Animationen nutzen nur `transform`/`opacity` bzw. `translate`/`rotate`/`scale`. Beim Durchklicken verteilt Lumen die Arbeit auf mehrere Bilder:
 
@@ -164,6 +164,7 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 
 ## Versionen
 
+- **1.12.0** – Darstellung „Galerie“ ersetzt „Glas“ (das ruckelte): Bild bildschirmfüllend, matte Leiste mit weißen Logos (unten oder links), Menü oben rechts, Alle Apps; weiße Logos automatisch oder eigene aus dem Web-Backend; drei eingebaute Hintergründe.
 - **1.11.0** – Glas überarbeitet: gerades Dock ohne Wölbung, gewählte App als Kachel mit Glanz und Schein, Leiste mit Eingängen links und Einstellungen rechts (Trennstrich), Glas mit Spiegelungen, Glaslinse am Zeiger mit Regenbogensaum, Symbole mit eigenem Hintergrund nahtlos.
 - **1.10.0** – Darstellung „Glas“: eigener Aufbau mit Bühne, Dock auf Glas mit flüssiger Wölbung, Kapseln, Raster und Glas mit echter Lichtbrechung (WebGL). Hintergrund-Upload über das Web-Backend wird vorab zugeschnitten.
 - **1.9.2** – Startseiten-Modus hält Lumen zusätzlich zur LG-Startseite im Speicher, damit man beim Einschalten nicht mehr kurz die LG-Startseite sieht (tvclean Update 12).

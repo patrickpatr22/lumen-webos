@@ -1,0 +1,667 @@
+/*
+ * Lumen – Darstellung „Galerie“: dein Bild bildschirmfüllend, darauf nur das Nötigste.
+ *
+ *   Uhr        oben links (Leiste links: oben rechts)
+ *   Menü       oben rechts: Eingänge, Trennstrich, Hintergrund, Alle Apps, Einstellungen (TV),
+ *              Anpassen (Lumen). Nur Linien-Symbole; das gewählte bekommt einen hellen Kreis und
+ *              darunter seinen Namen
+ *   Leiste     unten mittig (oder links): bis zu acht Apps als weiße Logos auf mattem Glas.
+ *              Die Auswahl ist eine helle Fläche, die von Logo zu Logo gleitet
+ *   Alle Apps  alle Apps im Raster (Menü „Alle Apps“ oder Pfeil runter in der Leiste)
+ *
+ * Sparsam für den Fernseher: kein WebGL, kein backdrop-filter, keine Dauer-Animationen. Das
+ * matte Glas ist dein Hintergrund, einmal pro Bild klein weichgezeichnet (480 × 270) und vom
+ * Grafikchip nur noch gestreckt. Bewegt werden ausschließlich transform und opacity.
+ *
+ * Die Auswahl bleibt im gemeinsamen Modell S.focus: Reihe 0 = Apps in Reihenfolge (Leiste: die
+ * ersten acht, Raster: alle), Reihe 1 = Menü. Dieses Modul bietet dieselben Funktionen wie
+ * home.js und wird beim Umschalten an dessen Stelle gesetzt (L.layout).
+ */
+(function (L) {
+  'use strict';
+  var S = L.S, clamp = L.clamp;
+
+  // ------------------------------------------------------------------
+  // Maße (1920 × 1080)
+  // ------------------------------------------------------------------
+  var DOCK_MAX = 8, DOCK_MAX_V = 7, SLOT = 184, SLOT_V = 114, DOCK_T = 156, PAD = 16, DOCK_B = 74, DOCK_L = 76;
+  var HL_W = SLOT - 26, HL_H = DOCK_T - 30, HL_WV = DOCK_T - 30, HL_HV = SLOT_V - 12;
+  var LOGO = { w: 124, h: 70, area: 4400 }, LOGO_V = { w: 112, h: 60, area: 3600 };
+  var COLS = 6, GW = 248, GH = 152, GGAP = 32, GTOP = 232, GPITCH = GH + 78;
+  var GLEFT = Math.round((1920 - (COLS * GW + (COLS - 1) * GGAP)) / 2);
+  var GLOGO = { w: 150, h: 78, area: 5600 };
+
+  function prefs() { return L.prefs.galerie || (L.prefs.galerie = { dock: 'bottom', tint: 'dark', logos: 'auto' }); }
+  function vertical() { return prefs().dock === 'left'; }
+
+  var D = null, active = false, moving = null, allOpen = false, gridDirty = true;
+  var dockEls = [], gridEls = [], menuEls = [], menuList = [];
+  var lastDock = 0, lastMenu = 0, geo = { x: 0, y: 0, w: 0, h: 0 };
+
+  function apps() { return S.rows[0].items; }
+  function maxDock() { return vertical() ? DOCK_MAX_V : DOCK_MAX; }
+  function dockN() { return Math.min(maxDock(), apps().length); }
+  function dockLogo() { return vertical() ? LOGO_V : LOGO; }
+
+  // ------------------------------------------------------------------
+  // DOM
+  // ------------------------------------------------------------------
+  function ensureDom() {
+    if (D) return;
+    var root = document.createElement('div');
+    root.id = 'ga';
+    root.hidden = true;
+    root.innerHTML =
+      '<div id="ga-top"></div>' +
+      '<div id="ga-menu"></div>' +
+      '<div id="ga-dock"><div id="ga-frost"><canvas width="480" height="270"></canvas></div><div id="ga-tint"></div>' +
+      '<div id="ga-dhl"></div><div id="ga-items"></div></div>' +
+      '<div id="ga-label"><span></span></div>' +
+      '<div id="ga-all" hidden><canvas width="480" height="270"></canvas><div id="ga-all-tint"></div>' +
+      '<div id="ga-all-head">Alle Apps</div><div id="ga-grid"></div></div>';
+    document.body.insertBefore(root, document.getElementById('settings'));
+    D = {
+      root: root, top: root.querySelector('#ga-top'), menu: root.querySelector('#ga-menu'),
+      dock: root.querySelector('#ga-dock'), frost: root.querySelector('#ga-frost canvas'),
+      hl: root.querySelector('#ga-dhl'), items: root.querySelector('#ga-items'), label: root.querySelector('#ga-label'),
+      labelText: root.querySelector('#ga-label span'),
+      all: root.querySelector('#ga-all'), allCv: root.querySelector('#ga-all canvas'), grid: root.querySelector('#ga-grid')
+    };
+  }
+
+  // Die Uhr wandert beim Umschalten mit (main.js füllt sie)
+  var timeHome = null;
+  function adopt() {
+    var t = document.getElementById('time');
+    if (!timeHome) timeHome = t.parentNode;
+    D.top.appendChild(t);
+  }
+  function release() {
+    var t = document.getElementById('time');
+    if (timeHome && t.parentNode !== timeHome) timeHome.appendChild(t);
+  }
+
+  // ------------------------------------------------------------------
+  // Logos
+  // ------------------------------------------------------------------
+  function logoInto(box, item, size) {
+    box.textContent = '';
+    var p = L.logos.get(item);
+    p.then(function (lg) {
+      if (!box.isConnected && !box.parentNode) return;
+      box.textContent = '';
+      if (!lg) { box.appendChild(letter(item.title)); return; }
+      if (lg.white) {
+        var f = L.logos.fit(lg.w, lg.h, size.w, size.h, size.area);
+        var c = document.createElement('canvas');
+        c.className = 'ga-lg';
+        c.width = lg.cv.width; c.height = lg.cv.height;
+        c.getContext('2d').drawImage(lg.cv, 0, 0);
+        c.style.width = f.w + 'px'; c.style.height = f.h + 'px';
+        box.appendChild(c);
+      } else {
+        var im = document.createElement('img');
+        im.className = 'ga-ico';
+        im.alt = '';
+        im.src = lg.img.src;
+        box.appendChild(im);
+      }
+    });
+  }
+  function letter(title) {
+    var s = document.createElement('span');
+    s.className = 'ga-letter';
+    s.textContent = (title || '?').trim().charAt(0).toUpperCase();
+    return s;
+  }
+
+  // ------------------------------------------------------------------
+  // Aufbau
+  // ------------------------------------------------------------------
+  var EXTRA = [
+    { kind: 'action', id: 'bg', title: 'Hintergrund', glyph: 'image' },
+    { kind: 'action', id: 'allapps', title: 'Alle Apps', glyph: 'grid' }
+  ];
+  function buildMenu() {
+    var r1 = S.rows[1].items;
+    menuList = r1.filter(function (x) { return x.kind === 'input'; })
+      .concat(EXTRA, r1.filter(function (x) { return x.kind === 'action'; }));
+  }
+
+  function makeMenuItem(it, j) {
+    var n = document.createElement('div');
+    n.className = 'ga-mi' + (it.kind === 'input' ? ' in' : '') + (it.kind === 'input' && it.connected === false ? ' off' : '');
+    n.innerHTML = '<span class="ga-mc">' + L.svg(it.glyph, 'plain') + (it.kind === 'input' ? '<i class="ga-dot"></i>' : '') +
+      '</span><span class="ga-ml"></span>';
+    n.querySelector('.ga-ml').textContent = it.title;
+    if (it.kind === 'input') n.querySelector('.ga-dot').classList.toggle('on', it.connected === true);
+    bind(n, 1, j);
+    return n;
+  }
+
+  function makeDockItem(item, i) {
+    var n = document.createElement('div');
+    n.className = 'ga-di';
+    var box = document.createElement('div');
+    box.className = 'ga-lbox';
+    n.appendChild(box);
+    logoInto(box, item, dockLogo());
+    bind(n, 0, i);
+    return n;
+  }
+
+  function renderRows() {
+    ensureDom();
+    buildMenu();
+    D.menu.textContent = '';
+    menuEls = [];
+    var sepDone = false, hasIn = menuList.some(function (x) { return x.kind === 'input'; });
+    menuList.forEach(function (it, j) {
+      if (hasIn && !sepDone && it.kind !== 'input') {
+        var sep = document.createElement('div');
+        sep.className = 'ga-sep';
+        D.menu.appendChild(sep);
+        sepDone = true;
+      }
+      var n = makeMenuItem(it, j);
+      D.menu.appendChild(n);
+      menuEls.push(n);
+    });
+    D.items.textContent = '';
+    dockEls = apps().slice(0, maxDock()).map(function (a, i) {
+      var n = makeDockItem(a, i);
+      D.items.appendChild(n);
+      return n;
+    });
+    if (!S.loaded && !apps().length) {
+      for (var k = 0; k < 5; k++) {
+        var sk = document.createElement('div');
+        sk.className = 'ga-di skel';
+        D.items.appendChild(sk);
+        dockEls.push(sk);
+      }
+    }
+    gridDirty = true;
+    if (allOpen) buildGrid();
+    S.focusedEl = null;
+    measure();
+    warm();
+  }
+
+  // Logos der übrigen Apps in Leerlauf-Momenten vorberechnen, eins nach dem anderen – dann ist
+  // „Alle Apps“ beim ersten Öffnen sofort da, statt auf dem Fernseher kurz zu stocken
+  var warmTimer = null;
+  function warm() {
+    clearTimeout(warmTimer);
+    var list = apps().slice(maxDock()), i = 0;
+    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 60); };
+    function next() {
+      if (!active || i >= list.length) return;
+      L.logos.get(list[i++]).then(function () { idle(next, { timeout: 1500 }); });
+    }
+    warmTimer = setTimeout(function () { idle(next, { timeout: 1500 }); }, 2500);
+  }
+
+  // Raster erst bei Bedarf bauen (spart beim Start)
+  function buildGrid() {
+    D.grid.textContent = '';
+    gridEls = apps().map(function (a, i) {
+      var t = document.createElement('div');
+      t.className = 'ga-gt';
+      t.innerHTML = '<div class="ga-gf"><div class="ga-lbox"></div></div><div class="ga-gn"></div>';
+      t.querySelector('.ga-gn').textContent = a.title;
+      logoInto(t.querySelector('.ga-lbox'), a, GLOGO);
+      placeGrid(t, i);
+      bind(t, 0, i);
+      D.grid.appendChild(t);
+      return t;
+    });
+    gridDirty = false;
+  }
+  function gridPos(i) { return { x: GLEFT + (i % COLS) * (GW + GGAP), y: GTOP + Math.floor(i / COLS) * GPITCH }; }
+  function placeGrid(t, i) { var p = gridPos(i); t.style.transform = 'translate3d(' + p.x + 'px,' + p.y + 'px,0)'; }
+
+  // Leiste ausmessen und alles platzieren (auch das matte Glas passend zum Hintergrund)
+  function measure() {
+    if (!D) return;
+    var v = vertical(), n = Math.max(1, dockEls.length);
+    D.root.classList.toggle('v', v);
+    D.root.classList.toggle('light', prefs().tint === 'light');
+    if (v) geo = { w: DOCK_T, h: n * SLOT_V + 2 * PAD, x: DOCK_L, y: 0 };
+    else geo = { w: n * SLOT + 2 * PAD, h: DOCK_T, x: 0, y: 1080 - DOCK_B - DOCK_T };
+    if (v) geo.y = Math.round((1080 - geo.h) / 2);
+    else geo.x = Math.round((1920 - geo.w) / 2);
+    var s = D.dock.style;
+    s.left = geo.x + 'px'; s.top = geo.y + 'px'; s.width = geo.w + 'px'; s.height = geo.h + 'px';
+    D.frost.style.transform = 'translate3d(' + (-geo.x) + 'px,' + (-geo.y) + 'px,0)';
+    dockEls.forEach(function (el, i) { placeDock(el, i); });
+    var hs = D.hl.style;
+    hs.width = (v ? HL_WV : HL_W) + 'px'; hs.height = (v ? HL_HV : HL_H) + 'px';
+    applyFocus(true);
+  }
+  function slotOf(i) {
+    return vertical() ? { x: 0, y: PAD + i * SLOT_V, w: DOCK_T, h: SLOT_V } : { x: PAD + i * SLOT, y: 0, w: SLOT, h: DOCK_T };
+  }
+  function placeDock(el, i) {
+    var sl = slotOf(i), st = el.style;
+    st.width = sl.w + 'px'; st.height = sl.h + 'px';
+    st.transform = 'translate3d(' + sl.x + 'px,' + sl.y + 'px,0)';
+  }
+
+  function updateInputs() {
+    var before = menuList.map(function (x) { return x.id; }).join(',');
+    buildMenu();
+    if (before !== menuList.map(function (x) { return x.id; }).join(',') || menuEls.length !== menuList.length) return false;
+    menuList.forEach(function (it, j) {
+      if (it.kind !== 'input') return;
+      menuEls[j].classList.toggle('off', it.connected === false);
+      var dot = menuEls[j].querySelector('.ga-dot');
+      if (dot) dot.classList.toggle('on', it.connected === true);
+    });
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // Mattes Glas: dein Hintergrund, klein weichgezeichnet – einmal pro Bild
+  // ------------------------------------------------------------------
+  var frostKey = '';
+  function updateFrost() {
+    if (!D) return;
+    var url = L.bg.imageUrl(), key = url || 'none:' + L.bg.current();
+    if (key === frostKey) return;
+    frostKey = key;
+    if (!url) { setFrost(null); return; }
+    var im = new Image();
+    im.onload = function () { if (frostKey === key) setFrost(im); };
+    im.onerror = function () { if (frostKey === key) setFrost(null); };
+    im.src = url;
+  }
+  function setFrost(im) {
+    D.root.classList.toggle('frosted', !!im);
+    if (!im) return;
+    var cv = D.frost, w = cv.width, h = cv.height, x = cv.getContext('2d', { alpha: false });
+    var iw = im.naturalWidth, ih = im.naturalHeight, s = Math.max(w / iw, h / ih), m = 18;
+    var dw = iw * s + 2 * m, dh = ih * s + 2 * m, dx = (w - dw) / 2, dy = (h - dh) / 2;
+    x.imageSmoothingEnabled = true;
+    if ('filter' in x) {
+      x.filter = 'blur(6px) saturate(1.3)';
+      x.drawImage(im, dx, dy, dw, dh);
+      x.filter = 'none';
+    } else {
+      // ohne Canvas-Filter: über eine Mini-Fassung verkleinern und wieder strecken
+      var t = document.createElement('canvas'), tw = 60, th = 34;
+      t.width = tw; t.height = th;
+      t.getContext('2d').drawImage(im, dx / 8, dy / 8, dw / 8, dh / 8);
+      x.drawImage(t, 0, 0, tw, th, 0, 0, w, h);
+    }
+    D.allCv.getContext('2d', { alpha: false }).drawImage(cv, 0, 0);
+  }
+
+  // ------------------------------------------------------------------
+  // Auswahl
+  // ------------------------------------------------------------------
+  function currentItem() {
+    if (S.focus.row === 1) return menuList[S.focus.col] || null;
+    return apps()[S.focus.col] || null;
+  }
+  function clampFocus() {
+    if (S.focus.row === 1 && !menuList.length) S.focus = { row: 0, col: 0 };
+    if (S.focus.row === 0 && !apps().length && menuList.length) S.focus = { row: 1, col: 0 };
+    if (S.focus.row === 1) S.focus.col = clamp(S.focus.col, 0, Math.max(0, menuList.length - 1));
+    else S.focus.col = clamp(S.focus.col, 0, Math.max(0, (allOpen ? apps().length : dockN()) - 1));
+  }
+  function focusedNode() {
+    if (S.focus.row === 1) return menuEls[S.focus.col];
+    return allOpen ? gridEls[S.focus.col] : dockEls[S.focus.col];
+  }
+
+  var decoTimer = null, labelTimer = null;
+  function applyFocus(instant) {
+    if (!D) return;
+    clampFocus();
+    var n = focusedNode();
+    if (S.focusedEl && S.focusedEl !== n) S.focusedEl.classList.remove('f');
+    if (n) n.classList.add('f');
+    S.focusedEl = n;
+    var inDock = S.focus.row === 0 && !allOpen && S.focus.col < dockEls.length;
+    if (S.focus.row === 0 && !allOpen) lastDock = S.focus.col;
+    if (S.focus.row === 1) lastMenu = S.focus.col;
+    // helle Fläche in der Leiste
+    var v = vertical(), sl = slotOf(clamp(inDock ? S.focus.col : lastDock, 0, Math.max(0, dockEls.length - 1)));
+    var hx = v ? (DOCK_T - HL_WV) / 2 : sl.x + (SLOT - HL_W) / 2, hy = v ? sl.y + (SLOT_V - HL_HV) / 2 : (DOCK_T - HL_H) / 2;
+    D.hl.classList.toggle('instant', !!instant);
+    D.hl.style.transform = 'translate3d(' + hx + 'px,' + hy + 'px,0)';
+    D.hl.classList.toggle('on', inDock);
+    D.hl.classList.toggle('mv', !!moving && inDock);
+    // Name der App an der Leiste
+    var it = currentItem();
+    clearTimeout(labelTimer);
+    if (inDock && it) {
+      D.labelText.textContent = it.title;
+      var lx = v ? geo.x + geo.w + 26 : geo.x + sl.x + SLOT / 2, ly = v ? geo.y + sl.y + SLOT_V / 2 : geo.y - 30;
+      D.label.style.transform = 'translate3d(' + lx + 'px,' + ly + 'px,0)';
+      D.label.classList.add('on');
+    } else D.label.classList.remove('on');
+    if (allOpen) scrollGrid(instant);
+    clearTimeout(decoTimer);
+    if (instant) decorate();
+    else decoTimer = setTimeout(decorate, 140);
+  }
+
+  function decorate() {
+    var item = currentItem();
+    S.accent = item && item.kind === 'app' ? L.itemAccent(item) : null;
+    if (L.bg.current() === 'accent' && L.classic) L.classic.setAmbient(S.accent);
+    else if (L.wled) L.wled.color(S.accent);
+  }
+
+  var gridY = -1;
+  function scrollGrid(instant) {
+    var rows = Math.ceil(apps().length / COLS), r = S.focus.row === 0 ? Math.floor(S.focus.col / COLS) : 0;
+    var maxTop = Math.max(0, GTOP + rows * GPITCH + 40 - 1080);
+    var y = clamp(GTOP + r * GPITCH - 380, 0, maxTop);
+    if (y === gridY) return;
+    gridY = y;
+    D.grid.classList.toggle('instant', !!instant);
+    D.grid.style.transform = y ? 'translate3d(0,' + (-y) + 'px,0)' : '';
+  }
+
+  // ------------------------------------------------------------------
+  // Navigation
+  // ------------------------------------------------------------------
+  function move(dx, dy) {
+    S.userMoved = true;
+    if (moving) { moveApp(dx, dy); return; }
+    if (allOpen) { gridMove(dx, dy); return; }
+    var v = vertical();
+    if (S.focus.row === 0) {
+      var along = v ? dy : dx;
+      if (along) {
+        var j = S.focus.col + along;
+        if (j < 0 || j >= dockN()) return bump(along);
+        S.focus.col = j;
+      } else if ((!v && dy < 0) || (v && dx > 0)) {
+        if (!menuList.length) return;
+        S.focus = { row: 1, col: clamp(lastMenu, 0, menuList.length - 1) };
+      } else if (!v && dy > 0) {
+        openAll();
+        return;
+      } else return;
+    } else {
+      var a2 = v ? dy : dx;
+      if (a2) {
+        var k = S.focus.col + a2;
+        if (k < 0 || k >= menuList.length) return bump(a2);
+        S.focus.col = k;
+      } else if ((!v && dy > 0) || (v && dx < 0)) {
+        if (!dockN()) return;
+        S.focus = { row: 0, col: clamp(lastDock, 0, dockN() - 1) };
+      } else return;
+    }
+    applyFocus(false);
+  }
+
+  function gridMove(dx, dy) {
+    var n = apps().length, i = S.focus.col;
+    if (dx) {
+      var j = i + dx;
+      if (j < 0 || j >= n || Math.floor(j / COLS) !== Math.floor(i / COLS)) return bump(dx);
+      S.focus.col = j;
+    } else if (dy < 0) {
+      if (i < COLS) { closeAll(); return; }
+      S.focus.col = i - COLS;
+    } else if (dy > 0) {
+      var last = Math.floor((n - 1) / COLS);
+      if (Math.floor(i / COLS) >= last) return bump(1);
+      S.focus.col = Math.min(n - 1, i + COLS);
+    }
+    applyFocus(false);
+  }
+
+  function bump(dir) {
+    var n = focusedNode();
+    if (!n) return;
+    n.classList.remove('bump-a', 'bump-b');
+    void n.offsetWidth;
+    n.classList.add(dir < 0 ? 'bump-a' : 'bump-b');
+  }
+
+  // ------------------------------------------------------------------
+  // Alle Apps
+  // ------------------------------------------------------------------
+  function openAll(col) {
+    if (!apps().length) return;
+    if (gridDirty) buildGrid();
+    allOpen = true;
+    if (S.focusedEl) S.focusedEl.classList.remove('f');
+    S.focusedEl = null;
+    S.focus = { row: 0, col: col != null ? col : (S.focus.row === 0 ? S.focus.col : 0) };
+    D.all.hidden = false;
+    D.root.classList.add('all');
+    void D.all.offsetWidth;
+    D.all.classList.add('in');
+    gridY = -1;
+    applyFocus(true);
+  }
+  function closeAll(instant) {
+    if (!allOpen) return;
+    allOpen = false;
+    D.root.classList.remove('all');
+    D.all.classList.remove('in');
+    if (S.focusedEl) S.focusedEl.classList.remove('f');
+    S.focusedEl = null;
+    var c = S.focus.row === 0 ? S.focus.col : lastDock;
+    S.focus = { row: 0, col: c < dockN() ? c : clamp(lastDock, 0, Math.max(0, dockN() - 1)) };
+    if (instant) D.all.hidden = true;
+    else setTimeout(function () { if (!allOpen) D.all.hidden = true; }, 260);
+    applyFocus(!!instant);
+  }
+
+  // ------------------------------------------------------------------
+  // Verschieben (OK lange drücken → Verschieben)
+  // ------------------------------------------------------------------
+  function startMove(app) {
+    var i = apps().indexOf(app);
+    if (i < 0) return;
+    if (!allOpen && i >= dockN()) openAll(i);
+    moving = app.id;
+    S.focus = { row: 0, col: i };
+    D.root.classList.add('moving');
+    applyFocus(false);
+    L.toast('Mit den Pfeiltasten verschieben · OK legt ab', 3200);
+  }
+  function moveApp(dx, dy) {
+    var list = apps(), ids = list.map(function (a) { return a.id; }), i = ids.indexOf(moving);
+    if (i < 0) { endMove(); return; }
+    var step, j;
+    if (allOpen) {
+      step = dx + dy * COLS;
+      j = i + step;
+      if (dx && Math.floor(j / COLS) !== Math.floor(i / COLS)) return bump(dx);
+      if (j < 0 || j >= ids.length) return bump(step);
+    } else {
+      step = vertical() ? dy : dx;
+      if (!step) return bump(dx || dy);
+      j = i + step;
+      if (j < 0 || j >= dockN()) return bump(step);
+    }
+    ids.splice(i, 1);
+    ids.splice(j, 0, moving);
+    L.prefs.order = ids;
+    L.savePrefs();
+    L.data.rebuild();
+    buildMenu();
+    // Elemente mitnehmen statt neu bauen: sie gleiten an ihren neuen Platz
+    var byId = {};
+    list.forEach(function (a, k) { byId[a.id] = { d: dockEls[k], g: gridEls[k] }; });
+    var now = apps();
+    if (allOpen) {
+      gridEls = now.map(function (a) { return byId[a.id].g; });
+      gridEls.forEach(function (t, k) { placeGrid(t, k); rebind(t, 0, k); });
+      gridDirty = false;
+      D.items.textContent = '';
+      dockEls = now.slice(0, maxDock()).map(function (a, k) { var n = makeDockItem(a, k); D.items.appendChild(n); return n; });
+      dockEls.forEach(function (el, k) { placeDock(el, k); });
+    } else {
+      dockEls = now.slice(0, maxDock()).map(function (a) { return byId[a.id].d; });
+      dockEls.forEach(function (el, k) { placeDock(el, k); rebind(el, 0, k); });
+      gridDirty = true;
+    }
+    S.focus = { row: 0, col: j };
+    applyFocus(false);
+  }
+  function endMove() {
+    if (!moving) return false;
+    moving = null;
+    D.root.classList.remove('moving');
+    applyFocus(false);
+    L.toast('Abgelegt');
+    if (L.backend) L.backend.writeApps();
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // Zeiger (Magic Remote): Auswahl folgt, Klick startet
+  // ------------------------------------------------------------------
+  function bind(node, row, col) {
+    rebind(node, row, col);
+    node.addEventListener('mouseenter', function () {
+      if (S.mode !== 'home' || moving) return;
+      var r = +node.dataset.row, c = +node.dataset.col;
+      if (r === 0 && !allOpen && c >= dockN()) return;
+      if (S.focus.row === r && S.focus.col === c) return;
+      S.focus = { row: r, col: c };
+      S.userMoved = true;
+      applyFocus(false);
+    });
+    node.addEventListener('click', function () {
+      if (S.mode !== 'home') return;
+      if (moving) { endMove(); return; }
+      S.focus = { row: +node.dataset.row, col: +node.dataset.col };
+      applyFocus(false);
+      activate(currentItem());
+    });
+  }
+  function rebind(node, row, col) { node.dataset.row = String(row); node.dataset.col = String(col); }
+
+  // ------------------------------------------------------------------
+  // Schnittstelle wie home.js
+  // ------------------------------------------------------------------
+  function activate(item) {
+    if (moving) { endMove(); return; }
+    if (!item) return;
+    if (item.id === 'allapps') { openAll(0); return; }
+    if (item.id === 'bg') { L.ui.openSettings('look', 'Hintergrund'); return; }
+    var fromGrid = allOpen && item.kind === 'app';
+    if (L.classic) L.classic.activate(item);
+    // nach dem Start einer App aus dem Raster: bei der Rückkehr wieder die Leiste
+    if (fromGrid) setTimeout(function () { closeAll(true); }, 700);
+  }
+  function longPress(item) {
+    if (moving || !item) return;
+    if (item.id === 'allapps' || item.id === 'bg') { activate(item); return; }
+    if (L.classic) L.classic.longPress(item);
+  }
+  function launch(id, title, quiet) { return L.classic.launch(id, title, quiet); }
+  function focusById(row, id) {
+    var list = row === 1 ? menuList : apps();
+    var i = list.findIndex(function (x) { return x.id === id; });
+    if (i >= 0) S.focus = { row: row, col: i };
+  }
+  function rerender(keepId) {
+    var row = S.focus.row;
+    L.data.rebuild();
+    renderRows();
+    if (keepId) focusById(row, keepId);
+    applyFocus(true);
+  }
+  // Leiste umgestellt (unten/links, Glas): neu aufbauen – links passen weniger Apps
+  function relayout() { if (D) { renderRows(); applyFocus(true); } }
+  function goFirst(row) {
+    if (endMove()) return;
+    if (allOpen) { closeAll(); if (row === 0) return; }
+    buildMenu();
+    if (row === 1 && menuList.length) S.focus = { row: 1, col: 0 };
+    else S.focus = { row: apps().length ? 0 : 1, col: 0 };
+    applyFocus(true);
+  }
+  function overlay(el) {
+    if (!D) return;
+    D.root.classList.toggle('modal', !!el);
+  }
+  var logoSig = '';
+  function refreshLogos() {
+    var sig = L.logos.signature();
+    if (sig === logoSig) return;
+    logoSig = sig;
+    dockEls.forEach(function (el, i) { var b = el.querySelector('.ga-lbox'); if (b && apps()[i]) logoInto(b, apps()[i], dockLogo()); });
+    if (allOpen) buildGrid(); else gridDirty = true;
+  }
+  function visibleImages() {
+    return apps().slice(0, maxDock()).map(function (a) { return L.logos.image(L.logos.sourceOf(a)); }).filter(Boolean);
+  }
+
+  function enter() {
+    ensureDom();
+    active = true;
+    adopt();
+    D.root.hidden = false;
+    logoSig = L.logos.signature();
+    updateFrost();
+  }
+  function leave() {
+    closeAll(true);
+    endMove();
+    active = false;
+    if (D) { D.root.hidden = true; D.root.classList.remove('modal'); }
+    release();
+  }
+
+  L.galerie = {
+    renderRows: renderRows, updateInputs: updateInputs, measure: measure, applyFocus: applyFocus, decorate: decorate,
+    currentItem: currentItem, tileEl: function (row, col) { return row === 1 ? menuEls[col] : dockEls[col]; },
+    move: move, activate: activate, longPress: longPress, launch: launch, focusById: focusById, rerender: rerender,
+    relayout: relayout, goFirst: goFirst, updateArt: function () {}, replayArt: function () {},
+    setAmbient: function (c) { if (L.classic) L.classic.setAmbient(c); }, fitTitle: function () {},
+    onPointer: function () {}, pointerIdle: function () {}, magReset: function () {},
+    paintFace: function (face, item, tile) { if (L.classic) L.classic.paintFace(face, item, tile); },
+    refreshInfo: refreshLogos, visibleImages: visibleImages,
+    onBg: function () { if (active) updateFrost(); }, startMove: startMove, moving: function () { return moving; },
+    overlay: overlay, enter: enter, leave: leave, onVisible: function () {},
+    allOpen: function () { return allOpen; }, openAll: openAll, closeAll: closeAll, menu: function () { return menuList; },
+    maxDock: maxDock
+  };
+
+  // ------------------------------------------------------------------
+  // Umschalten zwischen den Darstellungen
+  // ------------------------------------------------------------------
+  function current() { return L.prefs.layout === 'galerie' ? 'galerie' : 'classic'; }
+  function apply(initial) {
+    var name = current();
+    if (!L.classic) L.classic = L.home;
+    if (name === 'galerie') {
+      L.home = L.galerie;
+      document.body.classList.add('layout-galerie');
+      L.galerie.enter();
+    } else {
+      if (active) L.galerie.leave();
+      L.home = L.classic;
+      document.body.classList.remove('layout-galerie');
+    }
+    if (!initial) {
+      if (L.main && L.main.tick) L.main.tick();
+      L.home.renderRows();
+      L.home.applyFocus(true);
+      L.bg.apply();
+      if (name === 'classic') { S.ambKey = ''; L.home.setAmbient(S.accent); L.home.updateArt(L.home.currentItem(), true, true); }
+    }
+  }
+  function set(name) {
+    L.prefs.layout = name === 'galerie' ? 'galerie' : 'classic';
+    L.savePrefs();
+    apply(false);
+    // Die Galerie lebt vom Bild: statt „App-Farbe“ gleich mit einem eingebauten Hintergrund
+    if (L.prefs.layout === 'galerie' && L.prefs.bg === 'accent') L.bg.set('wall:gipfel');
+  }
+  L.layout = { current: current, apply: apply, set: set };
+})(window.Lumen);

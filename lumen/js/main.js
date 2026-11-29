@@ -25,9 +25,7 @@
     lastTime = time;
     el.clock.textContent = time;
     el.saverClock.textContent = time;
-    el.date.textContent = L.prefs.layout === 'glass'
-      ? L.WEEKDAYS[d.getDay()].slice(0, 2) + '., ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()].slice(0, 3) + (L.MONTHS[d.getMonth()].length > 4 ? '.' : '')
-      : L.WEEKDAYS[d.getDay()] + ', ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()];
+    el.date.textContent = L.WEEKDAYS[d.getDay()] + ', ' + d.getDate() + '. ' + L.MONTHS[d.getMonth()];
     clockFlip = !clockFlip;
     el.clock.classList.remove(clockFlip ? 'tick-b' : 'tick-a');
     el.clock.classList.add(clockFlip ? 'tick-a' : 'tick-b');
@@ -346,7 +344,7 @@
 
     tick();
     setInterval(tick, 5000);
-    L.layout.apply(true);            // Darstellung (Lumen oder Glas) – setzt L.home
+    L.layout.apply(true);            // Darstellung (Lumen oder Galerie) – setzt L.home
     L.data.rebuild();
     L.home.renderRows();
     S.focus = { row: S.rows[0].items.length ? 0 : 1, col: 0 };

@@ -10,7 +10,10 @@
  *   PUT    /api/preview/<appId> eigenes Vorschaubild hochladen (JPEG/PNG als Rohdaten)
  *   DELETE /api/preview/<appId> eigenes Vorschaubild entfernen
  *   GET    /api/tiles           Einstellungen pro App (tiles.json)
- *   PUT    /api/tiles/<appId>   {"content": auto|custom|shot|logo, "tag": "Video"} setzen
+ *   PUT    /api/tiles/<appId>   {"content": auto|custom|shot|logo, "tag": "Video", "logo": auto|icon} setzen
+ *   PUT    /api/logo/<appId>    eigenes Logo für die Galerie (PNG, am besten mit durchsichtigem Grund)
+ *   DELETE /api/logo/<appId>    eigenes Logo entfernen
+ *   GET    /media/logos/<appId>.png, /media/walls/<id>.jpg   eigenes Logo, eingebauter Hintergrund
  *   GET    /api/rev             Änderungszähler (Lumen fragt ihn ab und lädt bei Änderung neu)
  *
  * Absichtlich klein gehalten und nur im Heimnetz gedacht (keine Anmeldung).
@@ -76,7 +79,7 @@ function readJSON(file, def) {
 
 function listMedia() {
   var map = {};
-  ['shots', 'previews'].forEach(function (kind) {
+  ['shots', 'previews', 'logos'].forEach(function (kind) {
     var dir = path.join(DATA, kind), files = [];
     try { files = fs.readdirSync(dir); } catch (e) { return; }
     files.forEach(function (f) {
@@ -87,6 +90,7 @@ function listMedia() {
       var st;
       try { st = fs.statSync(path.join(dir, f)); } catch (e) { return; }
       var entry = { file: kind + '/' + f, mtime: st.mtime.getTime(), size: st.size };
+      if (kind === 'logos') { if (m[2] === 'png') p.logo = entry; return; }
       if (kind === 'previews') p.manual = entry; else p.shot = entry;
     });
   });
@@ -102,6 +106,22 @@ function storePreview(id, buf, ext) {
       if (e !== ext) { try { fs.unlinkSync(path.join(dir, id + '.' + e)); } catch (x) { /* fehlte */ } }
     });
     fs.writeFileSync(path.join(dir, id + '.' + ext), buf);
+  });
+}
+
+// Eigene Logos (Galerie): DATA/logos/<id>.png, gespiegelt in den App-Ordner
+function logoDirs() { return [path.join(DATA, 'logos'), path.join(APP, 'cache', 'logos')]; }
+function storeLogo(id, buf) { logoDirs().forEach(function (dir) { mkdirp(dir); fs.writeFileSync(path.join(dir, id + '.png'), buf); }); }
+function removeLogo(id) { logoDirs().forEach(function (dir) { try { fs.unlinkSync(path.join(dir, id + '.png')); } catch (x) { /* fehlte */ } }); }
+
+// Eingebaute Hintergründe (img/walls im App-Ordner)
+var WALL_NAMES = { gipfel: 'Gipfel', abend: 'Abendsonne', nacht: 'Sternennacht' };
+function listWalls() {
+  var files = [];
+  try { files = fs.readdirSync(path.join(APP, 'img', 'walls')); } catch (e) { return []; }
+  return files.filter(function (f) { return /^[a-z]{2,20}\.jpg$/.test(f); }).sort().map(function (f) {
+    var id = f.replace(/\.jpg$/, '');
+    return { id: id, name: WALL_NAMES[id] || id.charAt(0).toUpperCase() + id.slice(1) };
   });
 }
 
@@ -135,6 +155,10 @@ function updateTile(id, patch) {
   if (patch.content !== undefined) {
     if (CONTENT.indexOf(patch.content) < 0) throw new Error('Inhalt unbekannt');
     if (patch.content === 'auto') delete cur.content; else cur.content = patch.content;
+  }
+  if (patch.logo !== undefined) {
+    if (patch.logo && ['auto', 'icon'].indexOf(patch.logo) < 0) throw new Error('Logo-Art unbekannt');
+    if (patch.logo) cur.logo = patch.logo; else delete cur.logo;
   }
   if (patch.tag !== undefined) {
     var tag = String(patch.tag || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32);
@@ -211,7 +235,7 @@ var server = http.createServer(function (req, res) {
       app: 'Lumen', version: version(), node: process.version, ips: ips(), port: PORT,
       uptime: Math.round((Date.now() - started) / 1000), tvUptime: Math.round(os.uptime()),
       apps: readJSON(path.join(DATA, 'apps.json'), []), media: listMedia(), tiles: readTiles(), rev: rev,
-      backgrounds: listBackgrounds(), ui: readUi()
+      backgrounds: listBackgrounds(), walls: listWalls(), ui: readUi()
     });
   }
   if (req.method === 'GET' && url === '/api/rev') return send(res, 200, { rev: rev });
@@ -222,7 +246,8 @@ var server = http.createServer(function (req, res) {
       var j;
       try { j = JSON.parse(buf.toString('utf8') || '{}'); } catch (e) { return send(res, 400, { error: 'kein JSON' }); }
       var bg = String(j.bg || '');
-      var okBg = bg === 'accent' || /^design:[a-z]{2,20}$/.test(bg) || (/^image:/.test(bg) && validBgFile(bg.slice(6)));
+      var okBg = bg === 'accent' || /^design:[a-z]{2,20}$/.test(bg) || (/^image:/.test(bg) && validBgFile(bg.slice(6))) ||
+        (/^wall:[a-z]{2,20}$/.test(bg) && listWalls().some(function (w) { return 'wall:' + w.id === bg; }));
       if (!okBg) return send(res, 400, { error: 'unbekannter Hintergrund' });
       var u = readUi(); u.bg = bg; u.stamp = Date.now();
       try { writeUi(u); } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
@@ -259,6 +284,33 @@ var server = http.createServer(function (req, res) {
     var bf = decodeURIComponent(m[1]);
     if (!validBgFile(bf)) return send(res, 404, { error: 'nicht gefunden' });
     return serveFile(res, path.join(bgDirs()[0], bf), /\.png$/.test(bf) ? 'image/png' : 'image/jpeg');
+  }
+  if (req.method === 'GET' && (m = url.match(/^\/media\/walls\/([a-z]{2,20})\.jpg$/))) {
+    return serveFile(res, path.join(APP, 'img', 'walls', m[1] + '.jpg'), 'image/jpeg');
+  }
+  if (req.method === 'GET' && (m = url.match(/^\/media\/logos\/([^/]+)\.png$/))) {
+    var lf = decodeURIComponent(m[1]);
+    if (!validId(lf)) return send(res, 400, { error: 'ungültig' });
+    return serveFile(res, path.join(DATA, 'logos', lf + '.png'), 'image/png');
+  }
+  if ((m = url.match(/^\/api\/logo\/([^/]+)$/))) {
+    var lid = decodeURIComponent(m[1]);
+    if (!validId(lid)) return send(res, 400, { error: 'ungültige App-ID' });
+    if (req.method === 'DELETE') {
+      removeLogo(lid);
+      rev = Date.now();
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'PUT' || req.method === 'POST') {
+      readBody(req, 2 * 1024 * 1024, function (buf, tooBig) {
+        if (tooBig) return send(res, 413, { error: 'Logo zu groß (max. 2 MB)' });
+        if (sniff(buf) !== 'png') return send(res, 415, { error: 'nur PNG' });
+        try { storeLogo(lid, buf); } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
+        rev = Date.now();
+        send(res, 200, { ok: true, file: 'logos/' + lid + '.png' });
+      });
+      return null;
+    }
   }
   if (req.method === 'GET' && url === '/api/tiles') return send(res, 200, readTiles());
   if ((m = url.match(/^\/api\/tiles\/([^/]+)$/)) && (req.method === 'PUT' || req.method === 'POST')) {

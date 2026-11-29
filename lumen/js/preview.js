@@ -24,15 +24,16 @@
     if (!Luna.available()) {
       if (window.LUMEN_DEMO_PREVIEWS) S.previews = parse(window.LUMEN_DEMO_PREVIEWS);
       if (window.LUMEN_DEMO_TILES) S.tiles = window.LUMEN_DEMO_TILES;
+      if (window.LUMEN_DEMO_LOGOS) S.logos = window.LUMEN_DEMO_LOGOS;
       if (L.bg) L.bg.fromSync(window.LUMEN_DEMO_BGS || [], window.LUMEN_DEMO_UI || null);
       return Promise.resolve(S.previews);
     }
     var A = appCache(), D = L.DATA_DIR;
     var cmd = [
-      'mkdir -p ' + ['/shots', '/previews', '/backgrounds'].map(function (x) { return q(A + x) + ' ' + q(D + x); }).join(' '),
+      'mkdir -p ' + ['/shots', '/previews', '/backgrounds', '/logos'].map(function (x) { return q(A + x) + ' ' + q(D + x); }).join(' '),
       'cd ' + q(D),
-      'for f in shots/*.jpg previews/*.jpg previews/*.png backgrounds/*.jpg backgrounds/*.png; do [ -f "$f" ] || continue; [ ' + q(A) + '/"$f" -nt "$f" ] || cp -f "$f" ' + q(A) + '/"$f"; done',
-      'for f in shots/*.jpg shots/*.pin previews/*.jpg previews/*.png backgrounds/*.jpg backgrounds/*.png; do [ -f "$f" ] && echo "$f $(stat -c %Y "$f" 2>/dev/null || date -r "$f" +%s 2>/dev/null)"; done',
+      'for f in shots/*.jpg previews/*.jpg previews/*.png backgrounds/*.jpg backgrounds/*.png logos/*.png; do [ -f "$f" ] || continue; [ ' + q(A) + '/"$f" -nt "$f" ] || cp -f "$f" ' + q(A) + '/"$f"; done',
+      'for f in shots/*.jpg shots/*.pin previews/*.jpg previews/*.png backgrounds/*.jpg backgrounds/*.png logos/*.png; do [ -f "$f" ] && echo "$f $(stat -c %Y "$f" 2>/dev/null || date -r "$f" +%s 2>/dev/null)"; done',
       'echo @@tiles', 'cat tiles.json 2>/dev/null', 'echo', 'echo @@ui', 'cat ui.json 2>/dev/null', 'echo', 'echo end'
     ].join('; ');
     return Luna.exec(cmd).then(function (out) {
@@ -40,6 +41,7 @@
       var i = out.indexOf('@@tiles'), u = out.indexOf('@@ui');
       var list = i >= 0 ? out.slice(0, i) : out;
       S.previews = parse(list);
+      S.logos = parseLogos(list);
       S.tiles = parseTiles(i >= 0 ? out.slice(i + 7, u > i ? u : undefined).replace(/\n?end\s*$/, '') : '');
       var ui = null;
       if (u >= 0) { try { ui = JSON.parse(out.slice(u + 4).replace(/\n?end\s*$/, '').trim() || 'null'); } catch (e) { ui = null; } }
@@ -59,6 +61,16 @@
       if (m[3] === 'pin') { p.pinned = true; return; }
       var e = { src: 'cache/' + m[1] + '/' + encodeURIComponent(id) + '.' + m[3] + '?t=' + m[4], t: +m[4] * 1000 };
       if (m[1] === 'previews') p.custom = e; else p.shot = e;
+    });
+    return map;
+  }
+
+  // "logos/<id>.png <Sekunden>" → { id: {src, t} } (eigene Logos für die Galerie)
+  function parseLogos(out) {
+    var map = {};
+    String(out || '').split('\n').forEach(function (line) {
+      var m = line.trim().match(/^logos\/(.+)\.png (\d+)$/);
+      if (m) map[m[1]] = { src: 'cache/logos/' + encodeURIComponent(m[1]) + '.png?t=' + m[2], t: +m[2] * 1000 };
     });
     return map;
   }
@@ -340,6 +352,6 @@
     sync: sync, noteShot: noteShot, shotFor: shotFor, keyFor: keyFor, fill: fill, prepare: prepare,
     preloadAround: preloadAround, imageFor: imageFor, onFocus: onFocus, stopLive: stopLive,
     setPinned: setPinned, remove: remove, removeAll: removeAll, setTile: setTile, contentOf: contentOf,
-    CONTENT_OPTS: CONTENT_OPTS, syncAutoshot: syncAutoshot, parse: parse
+    CONTENT_OPTS: CONTENT_OPTS, syncAutoshot: syncAutoshot, parse: parse, parseLogos: parseLogos
   };
 })(window.Lumen);

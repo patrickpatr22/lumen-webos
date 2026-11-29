@@ -6,10 +6,10 @@
 (function (L) {
   'use strict';
 
-  L.VERSION = '1.11.0';
+  L.VERSION = '1.12.0';
   L.SELF_ID = 'de.lumenhome.launcher';
   L.BAR_ID = 'de.lumenhome.leiste';              // Lumen-Leiste (Source-Taste über dem Bild)
-  L.PREF_VERSION = 16;
+  L.PREF_VERSION = 17;
   L.PREF_KEY = 'lumen.prefs.v1';
   L.CACHE_KEY = 'lumen.cache.v1';
   L.DATA_DIR = '/var/lib/webosbrew/lumen';      // überlebt Lumen-Updates (Vorschaubilder, Schalter)
@@ -61,9 +61,9 @@
         start: 'bm', dir: 'cw', counts: null
       },
       backend: { on: false },
-      layout: 'classic',           // Darstellung: classic (Lumen) | glass (Glas, eigener Aufbau)
-      glass: { stage: 'app', look: 'regular' },   // Bühne: app | wall · Glas: clear | regular | frosted
-      bg: 'accent',                // Hintergrund: accent | design:<id> | image:<datei>
+      layout: 'classic',           // Darstellung: classic (Lumen) | galerie (Bild mit Leiste, eigener Aufbau)
+      galerie: { dock: 'bottom', tint: 'dark', logos: 'auto' },   // Leiste: bottom | left · Glas: dark | light · Logos: auto | icon
+      bg: 'accent',                // Hintergrund: accent | wall:<id> | design:<id> | image:<datei>
       bgStamp: 0,                  // wann zuletzt gewählt (Abgleich mit dem Web-Backend)
       pv: L.PREF_VERSION
     };
@@ -98,6 +98,14 @@
         }
         if (isObj(p.anim) && p.anim.build === 'off') p.anim.build = 'none';
         p.theme = 'glas';                                         // 1.6: Mono gibt es nicht mehr
+        if (!(p.pv >= 17)) {                                      // 1.12: „Glas“ ist durch „Galerie“ ersetzt
+          if (p.layout === 'glass') {
+            p.layout = 'galerie';
+            if (!p.bg || p.bg === 'accent') { p.bg = 'wall:gipfel'; p.bgStamp = Date.now(); }
+          }
+          delete p.glass;
+          try { localStorage.removeItem('lumen.glscale'); } catch (e2) { /* egal */ }
+        }
         p.pv = L.PREF_VERSION;
         merge(d, p);
       }
@@ -136,7 +144,8 @@
     geo: null,
     focusedEl: null,
     previews: {},              // id → {shot:{src,t}, custom:{src,t}, pinned}
-    tiles: {},                 // id → {content, tag} (tiles.json, auch vom Web-Backend)
+    tiles: {},                 // id → {content, tag, logo} (tiles.json, auch vom Web-Backend)
+    logos: {},                 // id → {src, t} eigene Logos aus dem Web-Backend (Galerie)
     bgImages: [],              // eigene Hintergründe [{file, name, src, t}]
     accent: null               // Akzentfarbe der aktuellen Auswahl (für WLED)
   };

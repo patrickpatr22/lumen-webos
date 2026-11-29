@@ -1,6 +1,6 @@
 # Kompatibilität
 
-**Stand:** November 2026, Lumen 1.11.0 · Lumen Leiste 1.2.4 · tvclean Update 12 · Installer 1.0
+**Stand:** November 2026, Lumen 1.12.0 · Lumen Leiste 1.2.4 · tvclean Update 12 · Installer 1.0
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -74,8 +74,8 @@ blendet die Leiste die Funktion aus oder fällt auf die TV-Einstellungen zurück
 | Ein/Aus sofort erkennen (Start-Animation, schwarz abdecken) | `com.webos.service.tvpower/power/getPowerState` (Abo) – ohne Antwort erkennt Lumen das Aufwachen weiter an der Uhr | ⚠️ neu in 1.8, auf dem Testgerät noch nicht bestätigt |
 | Weniger Kaltstarts (`REFRESH_HOURS`) | `com.webos.service.qbd/setResetTime` – laut Messungen des Homebrew-Projekts Glasshouse auf webOS 10.3.1 (G4/C4); gilt bis zum nächsten Neustart | ✅ webOS 25 (qbd meldet nach dem Setzen 4320 min) |
 | Lumen als Startseite von webOS (`HOMEAPP`) | `com.webos.service.config/setConfigs` mit vollen Namen `com.webos.memorymanager.KeepOnLaunchEx`, `….HomeGroup`, `com.webos.service.preloadmanager.supportAppList`; Prüfung über `getConfigs` bzw. `configd_db.json` + `configd_factory_db.json`; danach Neustart von `memchute.service` und `preload-manager.service`. Idee von AltHome, Schlüsselnamen nach dem configd-Quelltext korrigiert; Lumen kommt zusätzlich zur LG-Startseite dazu (ab Update 12) | ⚠️ webOS 25: Vorladen von Lumen bestätigt („vorgeladen, erschien sofort“); LG-Startseite zu verdrängen (Update 10/11) machte sie beim Einschalten 2–3 s sichtbar; Update 12 noch nicht bestätigt |
-| Darstellung „Glas“ (Lichtbrechung) | WebGL 1 mit `highp` im Fragment-Shader (sonst `mediump`), Bilder aus dem App-Ordner als Textur; ohne WebGL halbtransparente Flächen | ⚠️ neu in 1.10, auf dem Testgerät noch nicht bestätigt (getestet in Chrome mit SwiftShader) |
-| Glaslinse am Zeiger (Glas) | `backdrop-filter: url(#…)` mit SVG-`feDisplacementMap` (R/G/B getrennt) – nur Chromium-Engines; ohne Unterstützung eine Milchglas-Linse (`blur`) | ⚠️ neu in 1.11, auf dem Testgerät noch nicht bestätigt (getestet in Chrome) |
+| Darstellung „Galerie“ | nur DOM/CSS: `transform`/`opacity`, kein WebGL, kein `backdrop-filter`. Mattes Glas: Canvas-`filter: blur()` einmal pro Bild (ohne Canvas-Filter: verkleinern und strecken) | ⚠️ neu in 1.12, auf dem Testgerät noch nicht bestätigt (getestet in Chrome) |
+| Weiße Logos (Galerie) | `getImageData` auf die App-Symbole, die Lumen in den eigenen Ordner kopiert (wie schon für die Kachelfarben); gesperrt → farbiges Symbol | ⚠️ neu in 1.12 |
 | Apps deinstallieren (Lumen) | `com.webos.appInstallService/remove`, sonst `…/dev/remove`; Apps mit `removable: false` bietet Lumen nicht an | ⚠️ neu in 1.9 |
 | App-Liste mit wenigen Feldern | `com.webos.applicationManager/listApps` mit `properties` – kennt das webOS das nicht, fragt Lumen ohne | ⚠️ neu in 1.8 |
 | Schlummerfunktion | App `com.webos.app.tvhotkey` (`activateType: sleep`) | ✅ webOS 25 |
@@ -144,5 +144,4 @@ Anpassen → Animationen das Tempo senken oder einzelne Effekte abschalten.
 - Prozessoren je Serie: [Expert Reviews (CES 2023)](https://www.expertreviews.co.uk/lg/1417661/ces-2023-lg-s-tv-range-updated-with-6th-gen-chips-and-webos-upgrades), [LG α9 Gen5](https://www.lg.com/lk/tvs/2022/alpha9), [Sound & Vision (2024)](https://www.soundandvision.com/content/lg-steps-0), [tab-tv](https://en.tab-tv.com/?p=14681)
 - Startseiten-Modus (Speicherverwaltung, Vorladen): [AltHome](https://github.com/kitsuned/AltHome)
 - Auffrisch-Neustart und Quick Start+: [Glasshouse – TV research](https://rorygallagher2024.github.io/glasshouse/development/TV-RESEARCH/), [Issue #1288](https://github.com/rorygallagher2024/glasshouse/issues/1288)
-- Glaslinse (SVG-Filter in `backdrop-filter` nur in Chromium): [Liquid Glass on the Web (DEV)](https://dev.to/devyatov/liquid-glass-on-the-web-6-ways-to-build-it-with-css-and-svg-3m07), [WebKit-Bug 245510](https://bugs.webkit.org/show_bug.cgi?id=245510), [Mozilla Connect](https://connect.mozilla.org/t5/ideas/support-svg-filters-in-backdrop-filter-for-advanced-glass/m-p/98453)
 - Plattform-Updates: [TechRadar](https://www.techradar.com/televisions/lg-reveals-drawn-out-plans-for-upgrading-your-oled-or-lcd-tvs-webos)
