@@ -9,7 +9,7 @@ tvclean/     Shell-Skripte für den gerooteten Fernseher (busybox sh / dash)
 installer/   Windows-Installer (C#, WinForms, .NET Framework 4.5) und install.sh für den Fernseher
 tests/       UI-Tests (Playwright) und tvclean-Tests (simuliertes webOS-Dateisystem)
 scripts/     build.sh – baut alle Pakete nach dist/
-docs/        Dokumentation, Bilder, LIESMICH.txt für das Komplettpaket
+docs/        Dokumentation, Bilder, ANLEITUNG.txt (Installationsanleitung, liegt im Komplettpaket)
 ```
 
 ### Zusammenspiel auf dem Fernseher

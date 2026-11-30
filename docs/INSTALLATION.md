@@ -1,5 +1,8 @@
 # Installation
 
+Die einsteigerfreundliche Fassung als Textdatei: [ANLEITUNG.txt](ANLEITUNG.txt) (liegt auch in
+`Lumen-Komplett.zip`). Hier stehen zusätzlich alle Befehle.
+
 ## Voraussetzungen
 
 1. **Fernseher gerootet**, Homebrew Channel installiert. Im Homebrew Channel → Einstellungen muss
@@ -17,12 +20,15 @@ Unter [Releases](https://github.com/patrickpatr22/lumen-webos/releases/latest) g
 | Datei | Inhalt |
 |---|---|
 | `Lumen-Komplett.zip` | alles für einen neuen Fernseher: Installer, Lumen, Lumen Leiste, tvclean, Anleitung |
+| `ANLEITUNG.txt` | die Anleitung zum Lesen vorab |
 | `Lumen-Installer.exe` | nur der Installer |
 | `lumen.ipk`, `lumen-leiste.ipk`, `tvclean-update12.zip` | einzelne Pakete für Updates |
 
 ### Neuer Fernseher
 
-1. `Lumen-Komplett.zip` entpacken und `Lumen-Installer.exe` starten.
+1. `Lumen-Komplett.zip` entpacken und `Lumen-Installer.exe` starten. Der Installer ist nicht signiert;
+   warnt Windows („Der Computer wurde durch Windows geschützt“), auf „Weitere Informationen“ →
+   „Trotzdem ausführen“ klicken.
 2. „Neuer Fernseher – Komplettinstallation“ ist beim ersten Start gewählt, die Pakete aus dem Ordner stehen schon in der Liste.
 3. **Fernseher suchen.** Der Installer findet LG-Fernseher im Netz und prüft, ob SSH an ist. Alternativ die IP-Adresse eintippen (am Fernseher: Einstellungen → Netzwerk).
 4. **Auf den Fernseher installieren.** Es öffnet sich ein Konsolenfenster. Dort fragt der Fernseher zweimal nach dem Root-Passwort (Standard `alpine`). Beim Tippen erscheinen keine Zeichen.
@@ -36,6 +42,18 @@ Unter [Releases](https://github.com/patrickpatr22/lumen-webos/releases/latest) g
 
 Der Installer speichert nur die IP-Adresse und den zuletzt benutzten Ordner
 (`%APPDATA%\LumenInstaller\einstellungen.txt`). Das Passwort tippst du jedes Mal im Konsolenfenster ein.
+
+## Mit dem webOS Dev Manager (Windows, macOS, Linux)
+
+Der [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) des Homebrew-Projekts
+installiert `.ipk`-Dateien ohne Kommandozeile:
+
+1. Gerät hinzufügen: IP-Adresse des Fernsehers, Verbindung per SSH als gerooteter Fernseher
+   (Benutzer `root`, Port 22, Passwort `alpine`).
+2. Unter „Apps“ → „Install“ nacheinander `lumen.ipk` und `lumen-leiste.ipk` wählen.
+3. tvclean ist keine App: die tvclean-Befehle aus dem nächsten Abschnitt im Terminal des Dev Managers
+   oder per SSH ausführen. Ohne tvclean ist Lumen eine normale App – der Fernseher startet nicht in
+   Lumen, und `go-home`, `go-inputs`, `go-settings` für die Tastenbelegung fehlen.
 
 ## Manuell
 
@@ -87,19 +105,22 @@ Fernseher als Gerät eingerichtet sein.
    | Einstellungen (Zahnrad) | `sh /home/root/go-settings` |
 
    Die Tasten-ID zeigt das Protokoll der App, wenn du die Taste drückst (Eintrag `id => …`).
-3. **In Lumen unter Anpassen:** Name für die Begrüßung, Source-Taste → „Leiste über dem Bild“,
-   Hintergrund, Licht (WLED), Web-Backend.
+3. **In Lumen oben rechts „Anpassen“:** Allgemein → Source-Taste → „Leiste über dem Bild“;
+   unter Darstellung Leiste (unten/links, 4–8 Apps), Glas, Logos und Hintergrund; Licht (WLED);
+   Web-Backend für eigene Hintergründe und Logos.
 
 ## Entfernen
 
-1. Lumen und Lumen Leiste im Homebrew Channel deinstallieren.
-2. tvclean entfernen und neu starten:
+1. tvclean entfernen, die beiden Apps deinstallieren und neu starten:
    ```sh
    ssh -t root@<TV-IP>
    sh /var/lib/webosbrew/tvclean/tvclean.sh uninstall
+   luna-send -n 1 luna://com.webos.appInstallService/dev/remove '{"id":"de.lumenhome.leiste"}'
+   luna-send -n 1 luna://com.webos.appInstallService/dev/remove '{"id":"de.lumenhome.launcher"}'
+   rm -rf /var/lib/webosbrew/lumen   # optional: gemeinsame Daten (Hintergründe, Logos)
    reboot
    ```
-3. Tastenbelegungen in LG Input Hook löschen.
+2. Tastenbelegungen in LG Input Hook löschen.
 
 Ein Werksreset entfernt ebenfalls alles, auch den Root-Zugang.
 
@@ -107,6 +128,7 @@ Ein Werksreset entfernt ebenfalls alles, auch den Root-Zugang.
 
 | Problem | Lösung |
 |---|---|
+| Installer: „Der OpenSSH-Client fehlt“ | Windows-Einstellungen → System (Windows 10: Apps) → Optionale Features → „OpenSSH-Client“ hinzufügen. |
 | Installer: „Fernseher antwortet nicht“ | Fernseher an? Im Homebrew Channel SSH eingeschaltet? PC im selben Netz? |
 | Installer: „Keine Verbindung oder falsches Passwort“ | Passwort ist ab Werk `alpine`, außer du hast es geändert oder einen SSH-Schlüssel eingerichtet. |
 | Leiste zeigt Apps als geöffnet, die du geschlossen hast | tvclean Update 8 oder neuer einspielen (der Home-Wächter muss laufen). Im Installer erscheint dann „Home-Wächter läuft“. |

@@ -125,6 +125,7 @@ if [ $FEHLER -eq 0 ]; then
         else nohup sh -c 'sleep 4; reboot' >/dev/null 2>&1 < /dev/null & fi
     fi
 else
-    echo "Es gab Fehler (siehe [!!] oben). Bitte diese Ausgabe an Claude schicken."
+    echo "Es gab Fehler (siehe [!!] oben). Hilfe: ANLEITUNG.txt → „Wenn etwas nicht klappt“,"
+    echo "oder ein Issue auf GitHub mit dieser Ausgabe: https://github.com/patrickpatr22/lumen-webos/issues"
 fi
 exit $FEHLER

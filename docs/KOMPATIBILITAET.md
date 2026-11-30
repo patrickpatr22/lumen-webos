@@ -1,6 +1,6 @@
 # Kompatibilität
 
-**Stand:** November 2026, Lumen 1.14.0 · Lumen Leiste 1.3.1 · tvclean Update 12 · Installer 1.0
+**Stand:** November 2026, Lumen 1.14.0 · Lumen Leiste 1.3.1 · tvclean Update 12 · Installer 1.1
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -130,7 +130,7 @@ Anpassen → Animationen das Tempo senken oder einzelne Effekte abschalten.
 |---|---|
 | Windows 11 (x64) | ✅ |
 | Windows 10 mit OpenSSH-Client | 🟡 (OpenSSH unter „Optionale Features“ nachinstallieren) |
-| macOS, Linux | 🔴 Installer · ✅ [manuelle Installation](INSTALLATION.md#manuell) per `scp`/`ssh` |
+| macOS, Linux | 🔴 Installer · 🟡 [webOS Dev Manager](INSTALLATION.md#mit-dem-webos-dev-manager-windows-macos-linux) · ✅ [manuelle Installation](INSTALLATION.md#manuell) per `scp`/`ssh` |
 
 ---
 

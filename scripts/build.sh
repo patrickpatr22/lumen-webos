@@ -4,7 +4,8 @@
 #                                  scripts/bundle.js – mit terser verkleinert, falls installiert)
 #   tvclean-update<N>.zip         (tvclean ohne deine tvclean.conf, mit Vorlage)
 #   Lumen-Installer.exe           (Mono, siehe installer/build.sh)
-#   Lumen-Komplett.zip            (alles zusammen + LIESMICH.txt für einen neuen Fernseher)
+#   ANLEITUNG.txt                 (Anleitung für Windows-Editor: UTF-8 mit BOM, CRLF)
+#   Lumen-Komplett.zip            (alles zusammen + ANLEITUNG.txt für einen neuen Fernseher)
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
@@ -38,8 +39,9 @@ cp "$ROOT/installer/Lumen-Installer.exe" "$DIST/"
 
 mkdir -p "$TMP/k/Lumen"
 cp "$DIST/lumen.ipk" "$DIST/lumen-leiste.ipk" "$DIST/tvclean-update$TVCLEAN_N.zip" "$DIST/Lumen-Installer.exe" "$TMP/k/Lumen/"
-# LIESMICH.txt mit Windows-Zeilenenden, damit der Editor sie ordentlich zeigt
-sed 's/$/\r/' "$ROOT/docs/LIESMICH.txt" > "$TMP/k/Lumen/LIESMICH.txt"
+# Anleitung mit BOM und Windows-Zeilenenden, damit jeder Editor Umlaute und Zeilen richtig zeigt
+{ printf '\357\273\277'; sed 's/$/\r/' "$ROOT/docs/ANLEITUNG.txt"; } > "$DIST/ANLEITUNG.txt"
+cp "$DIST/ANLEITUNG.txt" "$TMP/k/Lumen/"
 (cd "$TMP/k" && zip -qr "$DIST/Lumen-Komplett.zip" Lumen)
 
 rm -rf "$TMP"

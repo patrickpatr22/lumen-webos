@@ -1,5 +1,18 @@
 # Änderungen
 
+## 2026-11-30 – Lumen Installer 1.1, Anleitung und Projektseite
+
+- **Neue `ANLEITUNG.txt`** (ersetzt `LIESMICH.txt`, liegt in `Lumen-Komplett.zip` und einzeln unter
+  Releases): was zu beachten ist, was am Fernseher vorzubereiten ist, womit sich die Pakete
+  installieren lassen (Lumen Installer, webOS Dev Manager, SSH), welche Fernseher und webOS-Versionen
+  sicher, wahrscheinlich oder nicht kompatibel sind, Updates, Entfernen, Hilfe bei Problemen.
+- **Installer 1.1:** Link „Anleitung öffnen“ (die `ANLEITUNG.txt` neben der `.exe`, sonst die
+  Anleitung auf GitHub), Version im Fenster, Hinweis nach der Komplettinstallation ohne die entfernte
+  Begrüßung. Bei Fehlern verweist das Konsolenfenster auf die Anleitung und die Issues.
+- README als Projektseite neu geschrieben (Funktionen, Download, Installation, Kompatibilität,
+  Hinweis zum Hobbyprojekt), Bilder mit dem aktuellen Design, Installation um den webOS Dev Manager
+  und das Entfernen per `luna-send` ergänzt.
+
 ## 2026-11-29 – Lumen Leiste 1.3.1: helles Glas über dem laufenden Bild
 
 - Über einer App oder HDMI war das Glas dunkel getönt und wirkte schwer. Jetzt helles, milchiges

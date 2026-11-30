@@ -32,8 +32,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Lumen Installer")]
 [assembly: AssemblyProduct("Lumen")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace LumenInstaller
 {
@@ -510,7 +510,10 @@ namespace LumenInstaller
             t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             var title = new Label { Text = "Lumen Installer", AutoSize = true, Font = new Font("Segoe UI Semibold", 16F), Margin = new Padding(0, 0, 0, 0) };
-            var sub = new Label { Text = "Apps und Updates auf den Fernseher bringen", AutoSize = true, ForeColor = Muted, Margin = new Padding(1, 0, 0, 14) };
+            var subRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(1, 0, 0, 14) };
+            var sub = new Label { Text = "Version 1.1 · Apps und Updates auf den Fernseher bringen ·", AutoSize = true, ForeColor = Muted, Margin = new Padding(0, 0, 4, 0) };
+            var guide = new LinkLabel { Text = "Anleitung öffnen", AutoSize = true, Margin = new Padding(0), LinkColor = Accent, ActiveLinkColor = Accent };
+            subRow.Controls.AddRange(new Control[] { sub, guide });
 
             var modeLabel = new Label { Text = "Was möchtest du tun?", AutoSize = true, Font = new Font("Segoe UI Semibold", 10F), Margin = new Padding(0, 0, 0, 2) };
             var modeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 0) };
@@ -548,7 +551,7 @@ namespace LumenInstaller
                 BackColor = Accent, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 11F), Margin = new Padding(0), Cursor = Cursors.Hand };
             install.FlatAppearance.BorderSize = 0;
 
-            Control[] rows = { title, sub, modeLabel, modeRow, modeHint, ipLabel, ipRow, ipState, pkLabel, hint, list, btnRow, restart, status, install };
+            Control[] rows = { title, subRow, modeLabel, modeRow, modeHint, ipLabel, ipRow, ipState, pkLabel, hint, list, btnRow, restart, status, install };
             foreach (var c in rows)
             {
                 t.RowStyles.Add(c == list ? new RowStyle(SizeType.Percent, 100) : c == install ? new RowStyle(SizeType.Absolute, 46) : new RowStyle(SizeType.AutoSize));
@@ -559,6 +562,7 @@ namespace LumenInstaller
             PerformLayout();
 
             // Ereignisse
+            guide.LinkClicked += delegate { OpenGuide(); };
             add.Click += delegate { Pick(); };
             remove.Click += delegate { RemoveSelected(); };
             check.Click += async delegate { await CheckHost(); };
@@ -588,6 +592,19 @@ namespace LumenInstaller
             };
             FitColumns();
         }
+
+        // ANLEITUNG.txt aus dem Ordner der .exe (Lumen-Komplett.zip), sonst die Anleitung auf GitHub
+        void OpenGuide()
+        {
+            try
+            {
+                string f = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "ANLEITUNG.txt");
+                if (File.Exists(f)) { Process.Start(new ProcessStartInfo("notepad.exe", "\"" + f + "\"") { UseShellExecute = true }); return; }
+                Process.Start(new ProcessStartInfo(GuideUrl) { UseShellExecute = true });
+            }
+            catch (Exception e) { Status("Anleitung ließ sich nicht öffnen: " + e.Message, Bad); }
+        }
+        const string GuideUrl = "https://github.com/patrickpatr22/lumen-webos/blob/main/docs/INSTALLATION.md";
 
         void FitColumns()
         {
@@ -861,8 +878,9 @@ namespace LumenInstaller
                     "     Home-Taste  →  sh /home/root/go-home\n" +
                     "     Eingänge (Source)  →  sh /home/root/go-inputs\n" +
                     "     Einstellungen (Zahnrad)  →  sh /home/root/go-settings\n\n" +
-                    "3. In Lumen unter „Anpassen“: Name für die Begrüßung, Source-Taste → „Leiste über dem Bild“, " +
+                    "3. In Lumen unter „Anpassen“: Source-Taste → „Leiste über dem Bild“, Hintergrund und Leiste nach Geschmack, " +
                     "Licht (WLED), falls vorhanden.\n\n" +
+                    "Ausführlich steht alles in der ANLEITUNG.txt.\n\n" +
                     "Wichtig: keine Firmware-Updates installieren und die LG-Developer-Mode-App nicht installieren – " +
                     "beides kann den Root-Zugang kosten.",
                     "Lumen ist installiert", MessageBoxButtons.OK, MessageBoxIcon.Information);

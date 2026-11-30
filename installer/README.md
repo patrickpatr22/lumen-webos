@@ -1,6 +1,7 @@
 # Lumen Installer
 
-Kleines Windows-Programm: Pakete auswählen, IP des Fernsehers eingeben, installieren.
+Kleines Windows-Programm (Version 1.1): Pakete auswählen, Fernseher suchen, installieren.
+Die Anleitung für Einsteiger steht in [ANLEITUNG.txt](../docs/ANLEITUNG.txt).
 
 - Versteht `.ipk` (Lumen, Lumen Leiste, andere Homebrew-Apps), tvclean-Updates als `.zip`
   und `.zip`-Dateien mit mehreren `.ipk`. Dateien lassen sich auch ins Fenster ziehen.
@@ -12,6 +13,9 @@ Kleines Windows-Programm: Pakete auswählen, IP des Fernsehers eingeben, install
 - `install.sh` installiert alle `.ipk` (`appInstallService/dev/install`), spielt tvclean ein
   (deine `tvclean.conf` bleibt), zeigt die installierten Versionen, startet Lumen neu (abschaltbar)
   und räumt `/tmp` auf.
+- „Fernseher suchen“ findet LG-Fernseher im Netz (SSDP) und prüft, ob SSH an ist.
+- „Anleitung öffnen“ zeigt die `ANLEITUNG.txt` aus dem Ordner der `.exe` (sonst die Anleitung auf GitHub).
+  Nach einer Komplettinstallation nennt ein Hinweis die Schritte am Fernseher.
 - IP-Adresse und zuletzt benutzter Ordner: `%APPDATA%\LumenInstaller\einstellungen.txt`.
 
 Voraussetzungen: Windows 10/11 mit .NET Framework 4.5 oder neuer (in Windows 11 eingebaut) und

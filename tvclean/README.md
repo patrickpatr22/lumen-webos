@@ -1,6 +1,6 @@
 # tvclean – webOS entschlacken (für gerootete LG-TVs)
 
-Für einen gerooteten LG-TV mit Homebrew Channel (geschrieben für den OLED55B39LA, webOS 23).
+Für einen gerooteten LG-TV mit Homebrew Channel (geschrieben für den OLED55B39LA, Modelljahr 2023, inzwischen mit webOS 25).
 
 **Was tvclean macht**
 

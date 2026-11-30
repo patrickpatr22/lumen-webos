@@ -190,4 +190,3 @@ Die Auswahl im Web-Backend landet in `ui.json`, Lumen übernimmt sie beim nächs
 - Angeregt von zwei Uiverse-Elementen (MIT-Lizenz), nachgebaut statt kopiert:
   - „witty-deer-12“ von kennyotsu: das Kippen zum Zeiger.
   - „bright-lizard-8“ von dexter-st: Kugel mit kreisenden Lichtern und pulsierenden Buchstaben in der Start-Animation.
-- Die Zitate sind kurze, bekannte Sprüche aus Fernsehen, Fußball und Internet.

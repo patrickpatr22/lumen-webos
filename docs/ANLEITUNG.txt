@@ -1,0 +1,262 @@
+LUMEN FÜR LG-FERNSEHER – ANLEITUNG
+==================================
+
+Stand: November 2026 · Lumen 1.14.0 · Lumen Leiste 1.3.1 · tvclean Update 12 · Installer 1.1
+Projektseite und neueste Version: https://github.com/patrickpatr22/lumen-webos
+
+Lumen ersetzt den Startbildschirm eines gerooteten LG-Fernsehers durch ein eigenes, ruhiges
+Hauptmenü: dein Bild bildschirmfüllend, darauf eine matte Glasleiste mit weißen App-Logos.
+Dazu gehören:
+
+  - Lumen               das Hauptmenü (lumen.ipk)
+  - Lumen Leiste        Eingänge und offene Apps über dem laufenden Bild, dazu
+                        Schnelleinstellungen (lumen-leiste.ipk)
+  - tvclean             legt Home-, Source- und Einstellungen-Taste auf Lumen, sperrt Werbung,
+                        Tracking und Firmware-Updates (tvclean-update12.zip)
+  - Lumen-Installer.exe bringt alles von einem Windows-PC auf den Fernseher
+
+Lumen ist ein privates Hobbyprojekt. Code, Grafiken, Installer und diese Anleitung sind komplett
+mit Claude entstanden, der KI von Anthropic (über Claude Code), nach meinen einfachen
+Anweisungen. Kein offizielles LG-Produkt, kein Support-Versprechen – Nutzung auf eigene Gefahr.
+
+
+INHALT
+------
+  1. Das Wichtigste vorweg
+  2. Passt mein Fernseher? (Kompatibilität)
+  3. Was du brauchst
+  4. Am Fernseher vorbereiten
+  5. Installieren – mit welchem Programm?
+  6. Danach am Fernseher einrichten
+  7. Bedienung in Kürze
+  8. Updates
+  9. Entfernen
+ 10. Wenn etwas nicht klappt
+
+
+1. DAS WICHTIGSTE VORWEG
+------------------------
+  - Ohne ROOT geht nichts. Der Fernseher muss gerootet sein und den HOMEBREW CHANNEL haben.
+    Lumen rootet NICHT selbst. Ob dein Fernseher rootbar ist, hängt von der genauen
+    Firmware ab: https://cani.rootmy.tv  ·  Anleitungen: https://www.webosbrew.org/rooting
+  - KEINE FIRMWARE-UPDATES installieren. Ein Update kann den Root-Zugang entfernen, und LG
+    schließt die Lücke dabei. Schalte automatische Updates aus, solange tvclean noch nicht
+    installiert ist (danach sperrt tvclean sie).
+  - Die LG-DEVELOPER-MODE-APP NICHT installieren, solange der Fernseher gerootet ist. Ist sie
+    noch drauf: deinstallieren.
+  - Das Root-Passwort ist ab Werk "alpine" – das weiß jeder. Den SSH-Server brauchst du nur
+    zum Installieren und für Updates; danach kannst du ihn im Homebrew Channel wieder
+    ausschalten. Lumen selbst braucht ihn nicht.
+  - Lumen-Installer.exe ist nicht signiert. Windows warnt deshalb evtl. („Der Computer wurde
+    durch Windows geschützt“). Lade die Dateien nur von der Projektseite oben herunter.
+  - Ein Werksreset entfernt alles wieder, auch den Root-Zugang.
+
+
+2. PASST MEIN FERNSEHER? (KOMPATIBILITÄT)
+----------------------------------------
+Entscheidend ist die webOS-Version, die JETZT auf dem Fernseher läuft (nicht das Kaufjahr –
+LG bringt viele Modelle per Update auf neuere webOS-Versionen). Du findest sie in den
+Einstellungen unter „TV-Informationen“ (je nach Firmware unter Allgemein → System oder
+unter Support).
+
+  SICHER KOMPATIBEL (getestet)
+    - LG OLED55B39LA (OLED B3, Modelljahr 2023) mit webOS 25 (Firmware 33.31.75),
+      gerootet, mit Magic Remote. Das ist bisher das einzige getestete Gerät.
+
+  SEHR WAHRSCHEINLICH KOMPATIBEL (ungetestet)
+    - Andere Größen und Varianten derselben Serie (OLED B3 mit 55/65/77 Zoll) mit webOS 25.
+
+  WAHRSCHEINLICH KOMPATIBEL (ungetestet, gleiche Technik)
+    - LG-Fernseher, auf denen webOS 22, 23, 24 oder 25 läuft – also meist die Modelljahre
+      2022 bis 2025, z. B. OLED A2/B2/C2/G2, A3/B3/C3/G3, B4/C4/G4, B5/C5/G5 sowie QNED,
+      NanoCell und UHD dieser Jahre.
+    - Bedingung: Der Fernseher lässt sich rooten (siehe oben). Bei aktueller Firmware ist das
+      oft nicht mehr möglich; bei 2025er Modellen nur mit der Firmware ab Werk.
+    - Auf Einstiegsmodellen mit schwächerem Prozessor (α5) kann es ruckeln. Dann unter
+      Anpassen → Animationen die Effekte reduzieren.
+
+  UNKLAR (ungetestet)
+    - LG Smart Monitore und StanbyME mit webOS 22 oder neuer (Eingänge, Bild- und
+      Toneinstellungen können anders heißen oder fehlen).
+    - Fernseher anderer Marken mit webOS Hub.
+
+  VORAUSSICHTLICH NICHT / NICHT KOMPATIBEL
+    - webOS 6 (meist Modelljahr 2021, z. B. OLED A1/B1/C1/G1): Die eingebaute Browser-Engine
+      ist zu alt, das Layout bricht. Nur mit einem Plattform-Update auf webOS 22+.
+    - webOS 5 und älter (2020 und früher, z. B. OLED CX/BX/GX, C9/B9, C8/B8).
+    - Jeder Fernseher, der sich nicht rooten lässt.
+    - LG Signage (andere Plattform).
+
+  PC FÜR DEN INSTALLER
+    - Windows 11: getestet.
+    - Windows 10: geht, wenn der OpenSSH-Client installiert ist (Einstellungen → Apps →
+      Optionale Features → „OpenSSH-Client“).
+    - macOS, Linux: Installer läuft nicht – siehe Abschnitt 5 B/C.
+
+Rückmeldungen zu anderen Geräten (Modell, webOS-Version, was geht, was nicht) gern als Issue
+auf der Projektseite.
+
+
+3. WAS DU BRAUCHST
+------------------
+  - Einen gerooteten LG-Fernseher mit Homebrew Channel (siehe Abschnitt 2).
+  - Einen PC im selben Netzwerk wie der Fernseher (WLAN oder Kabel).
+  - Von der Projektseite unter „Releases“: Lumen-Komplett.zip (enthält alles).
+  - Optional: LG Input Hook (aus dem Homebrew Channel) für die Tastenbelegung,
+    ein WLED-Lichtstreifen für Licht passend zur App.
+
+
+4. AM FERNSEHER VORBEREITEN
+---------------------------
+  1. Fernseher rooten und den Homebrew Channel installieren (nicht Teil von Lumen):
+     https://www.webosbrew.org/rooting – vorher auf https://cani.rootmy.tv prüfen.
+  2. Homebrew Channel öffnen → Einstellungen (Zahnrad):
+       - „Root status“ muss „ok“ zeigen. Sonst hier aufhören.
+       - „SSH Server“ einschalten.
+  3. Automatische Software-Updates ausschalten (Einstellungen → Allgemein → System →
+     Software-Update bzw. TV-Informationen → „Automatische Updates zulassen“ aus;
+     die Menünamen weichen je nach Firmware ab).
+  4. Fernseher eingeschaltet lassen (nicht im Standby) und mit dem Netzwerk verbinden.
+     Die IP-Adresse steht unter Einstellungen → Netzwerk – der Installer findet den
+     Fernseher aber meist auch selbst.
+
+
+5. INSTALLIEREN – MIT WELCHEM PROGRAMM?
+---------------------------------------
+Der Homebrew Channel selbst kann keine Dateien vom PC installieren, und Lumen steht nicht in
+seinem App-Katalog. Nimm eines dieser Programme:
+
+  A) LUMEN-INSTALLER.EXE (Windows 10/11) – EMPFOHLEN
+     Installiert Lumen, die Leiste UND tvclean in einem Rutsch und richtet alles ein.
+
+     1. Lumen-Komplett.zip entpacken (Rechtsklick → „Alle extrahieren“). Nicht direkt aus
+        dem ZIP heraus starten.
+     2. Lumen-Installer.exe doppelklicken. Falls Windows warnt: „Weitere Informationen“ →
+        „Trotzdem ausführen“.
+     3. „Neuer Fernseher – Komplettinstallation“ ist ausgewählt, die drei Pakete stehen
+        schon in der Liste.
+     4. „Fernseher suchen“ klicken oder die IP-Adresse eintippen.
+     5. „Auf den Fernseher installieren“ klicken. Es öffnet sich ein schwarzes Fenster.
+        Dort zweimal das Root-Passwort eingeben (Standard: alpine) und Enter drücken.
+        Beim Tippen erscheinen keine Zeichen – das ist normal. Beim allerersten Verbinden
+        fragt das Fenster evtl., ob du dem Gerät vertraust: "yes" eintippen.
+     6. Der Installer prüft Root und Homebrew Channel, installiert alles, zeigt die
+        Versionen an (Zeilen mit [ok]) und startet den Fernseher neu.
+     Der Installer speichert nur die IP-Adresse, nie das Passwort.
+
+  B) WEBOS DEV MANAGER (Windows, macOS, Linux) – nur für die beiden Apps
+     Kostenloses Programm des Homebrew-Projekts:
+     https://github.com/webosbrew/dev-manager-desktop
+     1. Gerät hinzufügen: IP-Adresse des Fernsehers, Verbindung per SSH als gerooteter
+        Fernseher (Benutzer root, Port 22, Passwort alpine).
+     2. Unter „Apps“ → „Install“ nacheinander lumen.ipk und lumen-leiste.ipk wählen.
+     3. tvclean lässt sich so nicht installieren – dafür die Befehle aus C) im Terminal des
+        Dev Managers oder per SSH ausführen. Ohne tvclean ist Lumen nur eine normale App:
+        Der Fernseher startet nicht in Lumen, und die Tasten lassen sich nicht belegen.
+
+  C) VON HAND PER SSH (Windows PowerShell, macOS-Terminal, Linux)
+     Im Ordner mit den entpackten Dateien ein Terminal öffnen. <TV-IP> samt spitzen Klammern
+     durch die IP-Adresse ersetzen, z. B. root@192.168.178.45. Passwort: alpine.
+
+       scp -O lumen.ipk lumen-leiste.ipk root@<TV-IP>:/tmp/
+       (tvclean-update12.zip entpacken, dann:)
+       scp -O -r tvclean root@<TV-IP>:/tmp/
+       ssh -t root@<TV-IP>
+
+     Auf dem Fernseher (jede Zeile einzeln; nach "state": "installed" mit Strg+C weiter):
+
+       luna-send -i -f luna://com.webos.appInstallService/dev/install '{"id":"com.ares.defaultName","ipkUrl":"/tmp/lumen.ipk","subscribe":true}'
+       luna-send -i -f luna://com.webos.appInstallService/dev/install '{"id":"com.ares.defaultName","ipkUrl":"/tmp/lumen-leiste.ipk","subscribe":true}'
+       mkdir -p /var/lib/webosbrew/tvclean
+       cp -r /tmp/tvclean/* /var/lib/webosbrew/tvclean/
+       cd /var/lib/webosbrew/tvclean
+       [ -f tvclean.conf ] || sed 's/^LAUNCHER_ID=.*/LAUNCHER_ID="de.lumenhome.launcher"/' tvclean.conf.beispiel > tvclean.conf
+       sh tvclean.sh install
+       reboot
+
+     Hinweis: Der Fernseher kann kein SFTP. Deshalb "scp -O". Sehr alte OpenSSH-Versionen
+     kennen -O nicht – dann einfach weglassen.
+
+
+6. DANACH AM FERNSEHER EINRICHTEN
+---------------------------------
+  1. Einschaltbildschirm: Einstellungen → Allgemein → System → Zusätzliche Einstellungen →
+     Home-Einstellungen → Einschaltbildschirm: „Home“. tvclean öffnet dann Lumen
+     (die Menünamen weichen je nach Firmware leicht ab).
+  2. Tasten belegen (empfohlen): „LG Input Hook“ aus dem Homebrew Channel installieren,
+     einmal öffnen und als Aktion „Execute“ eintragen:
+        Home-Taste                ->  sh /home/root/go-home
+        Eingänge (Source)         ->  sh /home/root/go-inputs
+        Einstellungen (Zahnrad)   ->  sh /home/root/go-settings
+     Die Tasten-ID zeigt das Protokoll der App, wenn du die Taste drückst. Ohne Input Hook
+     öffnet die Home-Taste trotzdem Lumen (webOS blitzt kurz auf), Source und Zahnrad
+     zeigen dann aber LGs eigene Menüs.
+  3. In Lumen oben rechts „Anpassen“ öffnen:
+       - Allgemein → Source-Taste → „Leiste über dem Bild“: Source zeigt die Leiste über
+         der laufenden App bzw. dem HDMI-Bild.
+       - Darstellung: Leiste unten oder links, Anzahl der Apps, Glas hell/dunkel,
+         Logos weiß/farbig, Hintergrundbild.
+       - Licht (WLED), falls vorhanden.
+       - Web-Backend: eigene Hintergründe und Logos vom Handy/PC hochladen
+         (Adresse wird dort angezeigt).
+
+
+7. BEDIENUNG IN KÜRZE
+---------------------
+  Pfeiltasten              bewegen (Leiste unten, Menü oben, runter: Alle Apps)
+  OK                       App öffnen bzw. Eingang umschalten
+  OK gedrückt halten       App verschieben, Logo wählen, ausblenden, deinstallieren ·
+                           Eingang umbenennen
+  Zurück                   Menü schließen
+  Home                     zurück zu Lumen, genau wie du es verlassen hast
+  Source                   Leiste über dem Bild (Eingänge, offene Apps, Apps schließen)
+  Einstellungen (Zahnrad)  Schnelleinstellungen (Helligkeit, Bild-/Klangmodus,
+                           Audioausgabe, Bildschirm aus …)
+  Magic Remote             zeigen und klicken
+
+
+8. UPDATES
+----------
+  1. Neue Dateien von der Projektseite (Releases) laden.
+  2. Lumen-Installer.exe starten, „Update (Lumen ist schon drauf)“ wählen.
+  3. lumen.ipk und lumen-leiste.ipk hinzufügen (oder ins Fenster ziehen), bei einem neuen
+     tvclean-Update auch die tvclean-…zip, dann installieren.
+  Deine Einstellungen bleiben erhalten, auch deine eigene tvclean.conf.
+
+
+9. ENTFERNEN
+------------
+  Per SSH (ssh -t root@<TV-IP>, Passwort alpine), jede Zeile einzeln:
+        sh /var/lib/webosbrew/tvclean/tvclean.sh uninstall
+        luna-send -n 1 luna://com.webos.appInstallService/dev/remove '{"id":"de.lumenhome.leiste"}'
+        luna-send -n 1 luna://com.webos.appInstallService/dev/remove '{"id":"de.lumenhome.launcher"}'
+        reboot
+  Danach die Tastenbelegungen in LG Input Hook löschen. Gemeinsame Daten (Hintergründe,
+  Logos) liegen in /var/lib/webosbrew/lumen und können mit rm -rf weg.
+
+
+10. WENN ETWAS NICHT KLAPPT
+---------------------------
+  „Der OpenSSH-Client fehlt“
+      Windows-Einstellungen → System (Win 11) bzw. Apps (Win 10) → Optionale Features →
+      „OpenSSH-Client“ hinzufügen.
+  „Fernseher antwortet nicht“
+      Fernseher an (nicht Standby)? SSH Server im Homebrew Channel an? PC im selben Netz?
+  „Keine Verbindung oder falsches Passwort“
+      Ab Werk ist es alpine – außer du hast es geändert oder einen SSH-Schlüssel eingerichtet.
+  Fernseher startet weiter ins normale webOS-Home
+      Einschaltbildschirm auf „Home“ stellen (Abschnitt 6). Status von tvclean prüfen:
+      sh /var/lib/webosbrew/tvclean/tvclean.sh status
+  Source-Taste öffnet keine Leiste
+      Belegung in LG Input Hook prüfen und in Lumen: Anpassen → Allgemein → Source-Taste →
+      „Leiste über dem Bild“. Die Leiste erscheint nur, wenn gerade eine App oder ein
+      HDMI-Eingang läuft – sonst öffnet sich Lumen.
+  Es ruckelt
+      Anpassen → Animationen: Effekte reduzieren oder abschalten.
+  Etwas anderes
+      Ein Issue auf der Projektseite öffnen, mit Modell, webOS-Version und der Ausgabe aus dem
+      schwarzen Installer-Fenster (Zeilen mit [!!]).
+
+
+Lizenz: MIT. LG, webOS und Magic Remote sind Marken der LG Electronics Inc. Dieses Projekt
+steht in keiner Verbindung zu LG.
